@@ -76,9 +76,15 @@ export function AuthProvider({ children }) {
     return { error }
   }
 
+  // The role saved in the database wins; until the profile loads, use what the
+  // person picked at sign-up. Anything unknown is treated as a customer.
+  const rawRole = profile?.role ?? user?.user_metadata?.role
+  const role = ['customer', 'stylist', 'admin'].includes(rawRole) ? rawRole : 'customer'
+
   const value = {
     user,
     profile,
+    role,
     loading,
     signUp,
     signIn,

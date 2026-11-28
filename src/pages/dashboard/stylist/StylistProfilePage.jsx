@@ -3,15 +3,17 @@ import { motion } from 'framer-motion'
 import { Camera, Save, User, Phone, Mail, MapPin, Store, Clock, Home, Check, AlertCircle } from 'lucide-react'
 import { Card, Button, Input, Avatar, Badge } from '../../../components/ui'
 import toast from 'react-hot-toast'
+import { useAuth } from '../../../context/AuthContext'
 import { SERVICE_CATEGORIES } from '../../../constants'
 
 export default function StylistProfilePage() {
+  const { profile } = useAuth()
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
-    businessName: 'Jasmine\'s Braiding Studio',
-    fullName: 'Jasmine Williams',
-    email: 'jasmine@example.com',
-    phone: '+1 (555) 123-4567',
+    businessName: profile?.full_name ? `${profile.full_name}'s Studio` : '',
+    fullName: profile?.full_name || '',
+    email: profile?.email || '',
+    phone: profile?.phone || '',
     address: '123 Beauty Lane, Suite 4B',
     city: 'New York',
     state: 'NY',

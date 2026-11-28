@@ -20,7 +20,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const { user, profile, signOut } = useAuth()
+  const { user, profile, role, signOut } = useAuth()
   const location = useLocation()
   const profileRef = useRef(null)
 
@@ -58,7 +58,7 @@ export default function Navbar() {
   }
 
   const dashboardHref =
-    profile?.role === 'stylist' ? '/stylist/dashboard' : profile?.role === 'admin' ? '/admin/dashboard' : '/dashboard'
+    role === 'stylist' ? '/stylist/dashboard' : role === 'admin' ? '/admin/dashboard' : '/dashboard'
 
   const menuItems = [
     { to: dashboardHref, icon: LayoutDashboard, label: 'Dashboard' },
