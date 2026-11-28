@@ -1,0 +1,14 @@
+# Supabase project config (used by the CLI and the Supabase GitHub integration).
+project_id = "glam"
+
+# Edge Functions for Paystack payments.
+# init + verify require a signed-in customer; the webhook is called by Paystack
+# (no Supabase login), so it is protected by Paystack's signature check instead.
+[functions.paystack-init]
+verify_jwt = true
+
+[functions.paystack-verify]
+verify_jwt = true
+
+[functions.paystack-webhook]
+verify_jwt = false
