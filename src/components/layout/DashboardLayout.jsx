@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Calendar, MessageSquare, Heart, Settings,
@@ -44,11 +44,10 @@ const sidebarLinks = {
 
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { profile, signOut } = useAuth()
+  const { user, profile, role, loading, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
-  const role = 'stylist'
   const links = sidebarLinks[role] || sidebarLinks.customer
 
   useEffect(() => {
@@ -61,6 +60,27 @@ export default function DashboardLayout() {
   }
 
   const isActive = (path) => location.pathname === path
+
+  // Only signed-in people may be here, and each role only sees its own area.
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    )
+  }
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
+
+  const homeFor = { customer: '/dashboard', stylist: '/stylist/dashboard', admin: '/admin/dashboard' }
+  const path = location.pathname
+  const inCustomerArea = ['/dashboard', '/bookings', '/favorites', '/profile', '/wallet', '/reviews']
+    .some((p) => path === p || path.startsWith(`${p}/`))
+  const wrongArea = path.startsWith('/stylist')
+    ? role !== 'stylist'
+    : path.startsWith('/admin')
+      ? role !== 'admin'
+      : inCustomerArea && role !== 'customer'
+  if (wrongArea) return <Navigate to={homeFor[role] || '/dashboard'} replace />
 
   return (
     <div className="min-h-screen bg-neutral-950">
