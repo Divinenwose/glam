@@ -1,174 +1,82 @@
-import { useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useSearchParams } from 'react-router-dom'
-import { SlidersHorizontal, X, ChevronDown, MapPin } from 'lucide-react'
+import { SlidersHorizontal, MapPin, Users } from 'lucide-react'
 import { StylistHorizontalCard } from '../../components/ui/StylistCard'
-import { Button, Card, Input, Select } from '../../components/ui'
-import { SERVICE_CATEGORIES, RATING_OPTIONS, EXPERIENCE_LEVELS, DISTANCE_OPTIONS } from '../../constants'
+import { Link } from 'react-router-dom'
+import { Button, EmptyState } from '../../components/ui'
+import { useLiveQuery, unwrap } from '../../hooks/useLiveQuery'
+import { supabase } from '../../lib/supabase'
+import { fetchStylists } from '../../lib/stylists'
+import { SERVICE_CATEGORIES, RATING_OPTIONS, EXPERIENCE_LEVELS, PRICE_RANGES } from '../../constants'
 
-const mockStylists = [
-  {
-    id: '1',
-    name: 'Jasmine Williams',
-    title: 'Braiding Specialist',
-    city: 'New York',
-    rating: 4.9,
-    review_count: 128,
-    experience_years: 8,
-    starting_price: 25500,
-    specializations: ['Braids', 'Cornrows', 'Twists', 'Box Braids'],
-    is_verified: true,
-    offers_home_service: true,
-    offers_salon_service: true,
-    image: 'https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '2',
-    name: 'Marcus Johnson',
-    title: 'Master Barber',
-    city: 'New York',
-    rating: 4.8,
-    review_count: 95,
-    experience_years: 12,
-    starting_price: 13500,
-    specializations: ["Men's Haircuts", 'Fades', 'Beard Trim', 'Lineups'],
-    is_verified: true,
-    offers_home_service: false,
-    offers_salon_service: true,
-    image: 'https://images.pexels.com/photos/1811822/pexels-photo-1811822.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '3',
-    name: 'Amara Chen',
-    title: 'Hair Colorist',
-    city: 'Brooklyn',
-    rating: 4.95,
-    review_count: 156,
-    experience_years: 6,
-    starting_price: 36000,
-    specializations: ['Hair Coloring', 'Balayage', 'Highlights', 'Color Correction'],
-    is_verified: true,
-    offers_home_service: false,
-    offers_salon_service: true,
-    image: 'https://images.pexels.com/photos/1747539/pexels-photo-1747539.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '4',
-    name: 'Kofi Asante',
-    title: 'Natural Hair Expert',
-    city: 'Queens',
-    rating: 4.85,
-    review_count: 72,
-    experience_years: 5,
-    starting_price: 22500,
-    specializations: ['Natural Hair', 'Locs', 'Hair Treatment', 'Twists'],
-    is_verified: true,
-    offers_home_service: true,
-    offers_salon_service: true,
-    image: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '5',
-    name: 'Taylor Smith',
-    title: 'Bridal Hair Specialist',
-    city: 'New York',
-    rating: 4.92,
-    review_count: 89,
-    experience_years: 10,
-    starting_price: 60000,
-    specializations: ['Bridal Hair', 'Hair Styling', 'Updos', 'Hair Extensions'],
-    is_verified: true,
-    offers_home_service: true,
-    offers_salon_service: false,
-    image: 'https://images.pexels.com/photos/1990932/pexels-photo-1990932.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-]
+const norm = (v) => String(v ?? '').trim().toLowerCase()
 
 export default function StylistsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [stylists, setStylists] = useState(mockStylists)
-  const [loading, setLoading] = useState(true)
   const [showFilters, setShowFilters] = useState(false)
+  const [sort, setSort] = useState('recommended')
 
-  const [filters, setFilters] = useState({
-    location: searchParams.get("location") || "",
-    service: searchParams.get("service") || "",
-    rating: searchParams.get("rating") || "",
-    experience: searchParams.get("experience") || "",
-    distance: searchParams.get("distance") || "",
-    homeService: searchParams.get("homeService") === "true",
-    salonService: searchParams.get("salonService") !== "false",
-    verified: searchParams.get("verified") !== "false",
+  const initialFilters = () => ({
+    location: searchParams.get('location') || '',
+    service: searchParams.get('service') || '',
+    rating: searchParams.get('rating') || '',
+    experience: searchParams.get('experience') || '',
+    budget: searchParams.get('budget') || '',
+    homeService: searchParams.get('homeService') === 'true',
+    salonService: searchParams.get('salonService') === 'true',
   })
+  const [filters, setFilters] = useState(initialFilters)
 
-  useEffect(() => {
-    // Simulate API fetch
-    setTimeout(() => {
-      setStylists(mockStylists)
-      setLoading(false)
-    }, 800)
-  }, [])
+  // Live: refreshes when stylists, their services or ratings change
+  const { data, loading, error } = useLiveQuery(
+    async () => {
+      const [stylists, services] = await Promise.all([
+        fetchStylists(),
+        supabase.from('services').select('stylist_id, category, name').eq('is_active', true).then(unwrap),
+      ])
+      const byStylist = {}
+      ;(services || []).forEach((sv) => {
+        ;(byStylist[sv.stylist_id] ||= []).push(norm(sv.category), norm(sv.name))
+      })
+      return stylists.map((st) => ({ ...st, _serviceTerms: byStylist[st.id] || [] }))
+    },
+    [],
+    { realtime: ['stylists', 'services'], initial: [] },
+  )
+  const all = data || []
 
-  useEffect(() => {
-    let filtered = [...mockStylists];
-
-    // Location or stylist name
+  const stylists = useMemo(() => {
+    let list = [...all]
     if (filters.location) {
-      const search = filters.location.toLowerCase();
-
-      filtered = filtered.filter(
-        stylist =>
-          stylist.name.toLowerCase().includes(search) ||
-          stylist.city.toLowerCase().includes(search)
-      );
+      const q = norm(filters.location)
+      list = list.filter((st) => norm(st.name).includes(q) || norm(st.owner_name).includes(q) || norm(st.city).includes(q))
     }
-
-    // Service
     if (filters.service) {
-      filtered = filtered.filter(stylist =>
-        stylist.specializations.some(service =>
-          service.toLowerCase() === filters.service.toLowerCase()
-        )
-      );
+      const cat = SERVICE_CATEGORIES.find((c) => norm(c.name) === norm(filters.service) || c.id === norm(filters.service))
+      const terms = new Set([norm(filters.service), ...(cat ? [norm(cat.name), cat.id] : [])])
+      list = list.filter((st) =>
+        st._serviceTerms.some((t) => terms.has(t) || t.includes(norm(filters.service))) ||
+        st.specializations.some((sp) => terms.has(norm(sp))))
     }
-
-    // Rating
-    if (filters.rating) {
-      filtered = filtered.filter(
-        stylist => stylist.rating >= Number(filters.rating)
-      );
+    if (filters.rating) list = list.filter((st) => st.rating >= Number(filters.rating))
+    if (filters.experience) list = list.filter((st) => st.experience_years >= Number(filters.experience))
+    if (filters.homeService) list = list.filter((st) => st.offers_home_service)
+    if (filters.salonService) list = list.filter((st) => st.offers_salon_service)
+    if (filters.budget) {
+      const range = PRICE_RANGES.find((r) => r.id === filters.budget)
+      if (range) list = list.filter((st) => st.starting_price != null && st.starting_price >= range.min && (range.max == null || st.starting_price < range.max))
     }
-
-    // Experience
-    if (filters.experience) {
-      filtered = filtered.filter(
-        stylist => stylist.experience_years >= Number(filters.experience)
-      );
+    const price = (st) => (st.starting_price == null ? Infinity : st.starting_price)
+    const sorters = {
+      recommended: (a, b) => (b.rating * Math.log(2 + b.review_count)) - (a.rating * Math.log(2 + a.review_count)),
+      rating: (a, b) => b.rating - a.rating || b.review_count - a.review_count,
+      'price-low': (a, b) => price(a) - price(b),
+      'price-high': (a, b) => (b.starting_price ?? -1) - (a.starting_price ?? -1),
+      experience: (a, b) => b.experience_years - a.experience_years,
     }
-
-    // Home Service
-    if (filters.homeService) {
-      filtered = filtered.filter(
-        stylist => stylist.offers_home_service
-      );
-    }
-
-    // Salon Service
-    if (filters.salonService) {
-      filtered = filtered.filter(
-        stylist => stylist.offers_salon_service
-      );
-    }
-
-    // Verified
-    if (filters.verified) {
-      filtered = filtered.filter(
-        stylist => stylist.is_verified
-      );
-    }
-
-    setStylists(filtered);
-  }, [filters]);
+    return list.sort(sorters[sort] || sorters.recommended)
+  }, [all, filters, sort])
 
   const handleFilterChange = (key, value) => {
     setFilters({ ...filters, [key]: value })
@@ -187,18 +95,15 @@ export default function StylistsPage() {
 
   const clearFilters = () => {
     setFilters({
-      location: "",
-      service: "",
-      rating: "",
-      experience: "",
-      distance: "",
+      location: '',
+      service: '',
+      rating: '',
+      experience: '',
+      budget: '',
       homeService: false,
-      salonService: true,
-      verified: true,
-    });
-
-    setStylists(mockStylists);
-    setSearchParams({});
+      salonService: false,
+    })
+    setSearchParams({})
   };
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length
@@ -289,14 +194,15 @@ export default function StylistsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="label">Distance</label>
+                  <label className="label">Starting Price</label>
                   <select
-                    value={filters.distance}
-                    onChange={(e) => handleFilterChange('distance', e.target.value)}
+                    value={filters.budget}
+                    onChange={(e) => handleFilterChange('budget', e.target.value)}
                     className="input"
                   >
-                    {DISTANCE_OPTIONS.map((opt) => (
-                      <option key={opt.label} value={opt.value || ''}>{opt.label}</option>
+                    <option value="">Any budget</option>
+                    {PRICE_RANGES.map((r) => (
+                      <option key={r.id} value={r.id}>{r.label}</option>
                     ))}
                   </select>
                 </div>
@@ -343,11 +249,11 @@ export default function StylistsPage() {
               Find Stylists
             </h1>
             <p className="text-neutral-400">
-              {loading ? 'Searching...' : `${stylists.length} stylists found`}
+              {loading ? 'Searching...' : `${stylists.length} ${stylists.length === 1 ? 'stylist' : 'stylists'} found`}
             </p>
           </div>
 
-          <select className="input w-full sm:w-auto">
+          <select className="input w-full sm:w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="recommended">Recommended</option>
             <option value="rating">Highest Rated</option>
             <option value="price-low">Price: Low to High</option>
@@ -360,12 +266,22 @@ export default function StylistsPage() {
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin w-8 h-8 border-2 border-gold-500/50 border-t-transparent rounded-full" />
           </div>
+        ) : error ? (
+          <EmptyState icon={Users} title="We couldn't load stylists" description="Please check your connection and refresh the page." />
+        ) : all.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No stylists yet. Check back soon!"
+            description="We're welcoming our first stylists. Are you one? Create your profile and start taking bookings."
+            action={<Link to="/register"><Button>Join as a stylist</Button></Link>}
+          />
         ) : stylists.length === 0 ? (
-          <Card className="p-12 text-center">
-            <p className="text-neutral-400">
-              No stylists found matching your criteria. Try adjusting your filters.
-            </p>
-          </Card>
+          <EmptyState
+            icon={Users}
+            title="No stylists match your search"
+            description="Try changing or clearing your filters."
+            action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}
+          />
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
             {stylists.map((stylist, index) => (

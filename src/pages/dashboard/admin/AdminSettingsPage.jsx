@@ -1,85 +1,68 @@
-import { motion } from 'framer-motion'
-import { Settings as SettingsIcon, Globe, Bell, Shield, Database } from 'lucide-react'
-import { Card, Button } from '../../../components/ui'
+import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import { Card, Button, Input } from '../../../components/ui'
+import { supabase } from '../../../lib/supabase'
+import { useLiveQuery } from '../../../hooks/useLiveQuery'
+import { PageHeader, LoadingBlock, ErrorBlock, select } from './adminShared'
+
+const load = () => select('platform_settings', 'key, value')
 
 export default function AdminSettingsPage() {
+  const { data, loading, error, refetch } = useLiveQuery(load, [])
+  const [form, setForm] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!data || form) return
+    const m = Object.fromEntries(data.map((r) => [r.key, r.value]))
+    setForm({
+      platform_fee: String(m.platform_fee ?? 1500),
+      contact_email: m.contact_email ?? '',
+      contact_phone: m.contact_phone ?? '',
+      contact_address: m.contact_address ?? '',
+    })
+  }, [data, form])
+
+  if ((loading && !data) || (data && !form)) return <LoadingBlock />
+  if (error && !data) return <ErrorBlock error={error} onRetry={refetch} />
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  const save = async (e) => {
+    e.preventDefault()
+    const fee = Number(form.platform_fee)
+    if (!Number.isInteger(fee) || fee < 0 || fee > 100000) return toast.error('The platform fee must be a whole number of Naira between 0 and 100,000.')
+    setSaving(true)
+    const { error: err } = await supabase.from('platform_settings').upsert([
+      { key: 'platform_fee', value: fee },
+      { key: 'contact_email', value: form.contact_email.trim() },
+      { key: 'contact_phone', value: form.contact_phone.trim() },
+      { key: 'contact_address', value: form.contact_address.trim() },
+    ].map((r) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: 'key' })
+    setSaving(false)
+    if (err) return toast.error(err.message || 'Could not save settings')
+    toast.success('Settings saved')
+  }
+
   return (
-    <div className="space-y-6 max-w-3xl">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-2xl font-display font-bold text-white mb-2">
-          System Settings
-        </h1>
-        <p className="text-neutral-400">
-          Configure platform-wide settings and preferences.
-        </p>
-      </motion.div>
+    <form onSubmit={save} className="space-y-6 max-w-3xl">
+      <PageHeader title="Settings" subtitle="Platform-wide settings." />
 
-      {/* Settings Cards */}
-      <div className="space-y-4">
-        <Card className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-lg bg-burgundy-900/30">
-              <Database className="w-6 h-6 text-gold-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-white">Database Settings</h3>
-              <p className="text-sm text-neutral-400">
-                Configure database backups, maintenance, and storage settings.
-              </p>
-            </div>
-            <Button variant="outline" size="sm">Configure</Button>
-          </div>
-        </Card>
+      <Card className="p-6 space-y-4">
+        <h2 className="font-semibold text-white">Booking fee</h2>
+        <Input label="Platform fee per booking (₦)" type="number" min="0" max="100000" step="1" value={form.platform_fee} onChange={set('platform_fee')} />
+        <p className="text-sm text-neutral-400">Added to every booking on top of the stylist's price. Changes apply to new bookings only; existing bookings keep the fee they were paid with.</p>
+      </Card>
 
-        <Card className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-lg bg-gold-900/30">
-              <Globe className="w-6 h-6 text-gold-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-white">Platform Settings</h3>
-              <p className="text-sm text-neutral-400">
-                Configure supported cities, currencies, and languages.
-              </p>
-            </div>
-            <Button variant="outline" size="sm">Configure</Button>
-          </div>
-        </Card>
+      <Card className="p-6 space-y-4">
+        <h2 className="font-semibold text-white">Contact details shown on the website</h2>
+        <p className="text-sm text-neutral-400">Leave a field empty to hide it from the Contact page.</p>
+        <Input label="Email" type="email" value={form.contact_email} onChange={set('contact_email')} />
+        <Input label="Phone" value={form.contact_phone} onChange={set('contact_phone')} />
+        <Input label="Address" value={form.contact_address} onChange={set('contact_address')} />
+      </Card>
 
-        <Card className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-lg bg-gold-900/30">
-              <Bell className="w-6 h-6 text-gold-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-white">Notifications</h3>
-              <p className="text-sm text-neutral-400">
-                Configure email templates and notification settings.
-              </p>
-            </div>
-            <Button variant="outline" size="sm">Configure</Button>
-          </div>
-        </Card>
-
-        <Card className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-lg bg-emerald-900/30">
-              <Shield className="w-6 h-6 text-emerald-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-white">Security & Compliance</h3>
-              <p className="text-sm text-neutral-400">
-                Configure two-factor authentication, session settings, and compliance.
-              </p>
-            </div>
-            <Button variant="outline" size="sm">Configure</Button>
-          </div>
-        </Card>
-      </div>
-    </div>
+      <div className="flex justify-end"><Button type="submit" loading={saving}>Save settings</Button></div>
+    </form>
   )
 }
-

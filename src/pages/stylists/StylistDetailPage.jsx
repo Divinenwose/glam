@@ -1,83 +1,97 @@
 import { useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { motion } from 'framer-motion'
 import {
   MapPin, Star, Clock, Award, Home, Store,
   Heart, MessageSquare, Calendar, Share2, Check,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, Users
 } from 'lucide-react'
-import { Button, Card, Badge, Avatar, ReviewCard } from '../../components/ui'
+import { Button, Card, Badge, ReviewCard, EmptyState, LoadingSpinner } from '../../components/ui'
+import { useLiveQuery, unwrap } from '../../hooks/useLiveQuery'
+import { useFavorites } from '../../hooks/useFavorites'
+import { supabase } from '../../lib/supabase'
+import { mapStylist } from '../../lib/stylists'
 import { formatCurrency } from '../../utils/helpers'
 import { useAuth } from '../../context/AuthContext'
 
-const mockStylist = {
-  id: '1',
-  name: 'Jasmine Williams',
-  title: 'Braiding Specialist',
-  bio: 'With over 8 years of experience specializing in braids and protective styles, I am passionate about helping clients achieve their hair goals while maintaining the health of their natural hair. I have worked with clients of all hair textures and types, and I take pride in creating customized looks that enhance your natural beauty.',
-  city: 'New York',
-  address: '123 Beauty Lane, Suite 4B, New York, NY 10001',
-  rating: 4.9,
-  review_count: 128,
-  experience_years: 8,
-  starting_price: 25500,
-  specializations: ['Braids', 'Cornrows', 'Twists', 'Box Braids', 'Knotless Braids', 'Goddess Locs'],
-  certifications: ['Licensed Cosmetologist', 'Braiding Certified', 'Hair Care Specialist'],
-  portfolio_images: [
-    'https://images.pexels.com/photos/1654748/pexels-photo-1654748.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3993309/pexels-photo-3993309.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=800',
-    'https://images.pexels.com/photos/1040880/pexels-photo-1040880.jpeg?auto=compress&cs=tinysrgb&w=800',
-  ],
-  is_verified: true,
-  offers_home_service: true,
-  offers_salon_service: true,
-  image: 'https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=800',
-  working_hours: {
-    monday: { start: '09:00', end: '18:00' },
-    tuesday: { start: '09:00', end: '18:00' },
-    wednesday: { start: '09:00', end: '18:00' },
-    thursday: { start: '09:00', end: '18:00' },
-    friday: { start: '09:00', end: '20:00' },
-    saturday: { start: '10:00', end: '17:00' },
-    sunday: null,
-  },
-  services: [
-    { id: 1, name: 'Box Braids', description: 'Classic box braids using high-quality synthetic hair.', price: 45000, duration_minutes: 240, service_type: 'both' },
-    { id: 2, name: 'Knotless Braids', description: 'Tension-free knotless braids for a natural look.', price: 54000, duration_minutes: 270, service_type: 'both' },
-    { id: 3, name: 'Cornrows', description: 'Neat cornrows in various patterns and styles.', price: 25500, duration_minutes: 120, service_type: 'both' },
-    { id: 4, name: 'Goddess Locs', description: 'Beautiful goddess locs with wavy ends.', price: 75000, duration_minutes: 300, service_type: 'salon' },
-    { id: 5, name: 'Spring Twists', description: 'Lightweight spring twists for a bouncy look.', price: 36000, duration_minutes: 180, service_type: 'both' },
-  ],
-  reviews: [
-    { id: 1, rating: 5, comment: 'Jasmine did an amazing job with my box braids! They look so natural and lasted for months. Highly recommend!', created_at: '2024-01-15', customer: { full_name: 'Aisha M.', avatar_url: null } },
-    { id: 2, rating: 5, comment: 'Best stylist I have ever worked with. Professional, on time, and talented!', created_at: '2024-01-10', customer: { full_name: 'Patricia L.', avatar_url: null } },
-    { id: 3, rating: 4, comment: 'Great work on my cornrows. The salon is clean and welcoming.', created_at: '2024-01-05', customer: { full_name: 'Tanya W.', avatar_url: null } },
-  ],
-}
+const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+const initialsOf = (name = '') => name.split(' ').filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 2) || '✦'
 
 export default function StylistDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const location = useLocation()
+  const { user, role } = useAuth()
+  const { isFavorite, toggle } = useFavorites()
   const [activeTab, setActiveTab] = useState('services')
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
-  const [stylist] = useState(mockStylist)
+  const [messaging, setMessaging] = useState(false)
 
-  const handleBookNow = () => {
-    navigate(`/stylists/${id}/book`)
+  // Live: the stylist, their services and reviews update without a refresh
+  const { data, loading, error } = useLiveQuery(
+    async () => {
+      const [row, services, reviews] = await Promise.all([
+        supabase.from('public_stylists').select('*').eq('id', id).maybeSingle().then(unwrap),
+        supabase.from('services').select('*').eq('stylist_id', id).eq('is_active', true).order('price').then(unwrap),
+        supabase.from('public_reviews').select('*').eq('stylist_id', id).order('created_at', { ascending: false }).then(unwrap),
+      ])
+      if (!row) return { missing: true }
+      return { stylist: { ...mapStylist(row), certifications: row.certifications || [] }, services: services || [], reviews: reviews || [] }
+    },
+    [id],
+    { realtime: ['stylists', 'services', 'reviews'] },
+  )
+
+  if (loading && !data) {
+    return <div className="min-h-[60vh] flex items-center justify-center"><LoadingSpinner size="lg" /></div>
+  }
+  if (error || !data || data.missing) {
+    return (
+      <div className="container-custom py-16">
+        <EmptyState
+          icon={Users}
+          title={error ? "We couldn't load this stylist" : 'Stylist not found'}
+          description="This profile may have been removed or is not available right now."
+          action={<Link to="/stylists"><Button>Browse stylists</Button></Link>}
+        />
+      </div>
+    )
   }
 
-  const handleContact = () => {
-    navigate('/messages', { state: { stylistId: id } })
+  const { stylist, services, reviews } = data
+  const gallery = stylist.portfolio_images
+  const isOwnProfile = user && user.id === stylist.user_id
+  const canBook = !isOwnProfile && services.length > 0
+
+  const handleBookNow = (serviceId) => {
+    navigate(`/stylists/${id}/book${serviceId ? `?service=${serviceId}` : ''}`)
+  }
+
+  const handleContact = async () => {
+    if (!user) { navigate('/login', { state: { from: location } }); return }
+    setMessaging(true)
+    const { data: convo, error: err } = await supabase.rpc('start_conversation', { p_other: stylist.user_id })
+    setMessaging(false)
+    if (err) { toast.error(err.message || 'Could not open the chat.'); return }
+    navigate(`/messages?c=${convo}`)
+  }
+
+  const handleShare = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) await navigator.share({ title: stylist.name, url })
+      else { await navigator.clipboard.writeText(url); toast.success('Link copied') }
+    } catch { /* cancelled */ }
   }
 
   const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % stylist.portfolio_images.length)
+    setCurrentImageIndex((prev) => (prev + 1) % gallery.length)
   }
 
   const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + stylist.portfolio_images.length) % stylist.portfolio_images.length)
+    setCurrentImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length)
   }
 
   return (
@@ -106,13 +120,19 @@ export default function StylistDetailPage() {
                   {/* Image Slider */}
                   <div className="w-full lg:w-1/3 relative">
                     <div className="h-72 sm:aspect-square overflow-hidden">
-                      <img
-                        src={stylist.portfolio_images[currentImageIndex]}
-                        alt={stylist.name}
-                        className="w-full h-full object-cover"
-                      />
+                      {gallery[currentImageIndex] || stylist.image ? (
+                        <img
+                          src={gallery[currentImageIndex] || stylist.image}
+                          alt={stylist.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-burgundy-800 via-burgundy-900 to-[#1B1016]">
+                          <span className="font-display text-6xl text-gold-300/80">{initialsOf(stylist.name)}</span>
+                        </div>
+                      )}
                     </div>
-                    {stylist.portfolio_images.length > 1 && (
+                    {gallery.length > 1 && (
                       <>
                         <button
                           onClick={prevImage}
@@ -127,7 +147,7 @@ export default function StylistDetailPage() {
                           <ChevronRight className="w-4 h-4" />
                         </button>
                         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                          {stylist.portfolio_images.map((_, i) => (
+                          {gallery.map((_, i) => (
                             <div
                               key={i}
                               className={`w-2 h-2 rounded-full ${i === currentImageIndex ? 'bg-neutral-900' : 'bg-neutral-900/50'}`}
@@ -159,24 +179,30 @@ export default function StylistDetailPage() {
                       </div>
                       <div className="flex items-center gap-1 text-gold-500">
                         <Star className="w-5 h-5 fill-gold-500" />
-                        <span className="text-lg font-semibold">{stylist.rating}</span>
-                        <span className="text-sm text-neutral-400">({stylist.review_count})</span>
+                        <span className="text-lg font-semibold">{stylist.review_count > 0 ? stylist.rating.toFixed(1) : 'New'}</span>
+                        {stylist.review_count > 0 && <span className="text-sm text-neutral-400">({stylist.review_count})</span>}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-4 text-neutral-400 mb-4">
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4" />
-                        {stylist.city}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-4 h-4" />
-                        {stylist.experience_years}+ years
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Award className="w-4 h-4" />
-                        {stylist.certifications.length} certifications
-                      </div>
+                      {stylist.city && (
+                        <div className="flex items-center gap-1">
+                          <MapPin className="w-4 h-4" />
+                          {stylist.city}
+                        </div>
+                      )}
+                      {stylist.experience_years > 0 && (
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          {stylist.experience_years}+ years
+                        </div>
+                      )}
+                      {stylist.certifications.length > 0 && (
+                        <div className="flex items-center gap-1">
+                          <Award className="w-4 h-4" />
+                          {stylist.certifications.length} {stylist.certifications.length === 1 ? 'certification' : 'certifications'}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-2 mb-6">
@@ -233,7 +259,10 @@ export default function StylistDetailPage() {
             >
               {activeTab === 'services' && (
                 <div className="space-y-4">
-                  {stylist.services.map((service) => (
+                  {services.length === 0 && (
+                    <EmptyState icon={Clock} title="No services listed yet" description="This stylist hasn't added their services. Check back soon." />
+                  )}
+                  {services.map((service) => (
                     <Card key={service.id} className="p-4">
                       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                         <div className="flex-1">
@@ -262,13 +291,15 @@ export default function StylistDetailPage() {
                         </div>
                         <div className="sm:text-right">
                           <p className="text-xl font-bold text-gold-400">{formatCurrency(service.price)}</p>
-                          <Button
-                            size="sm"
-                            onClick={handleBookNow}
-                            className="mt-2 w-full sm:w-auto"
-                          >
-                            Book
-                          </Button>
+                          {!isOwnProfile && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleBookNow(service.id)}
+                              className="mt-2 w-full sm:w-auto"
+                            >
+                              Book
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </Card>
@@ -277,18 +308,25 @@ export default function StylistDetailPage() {
               )}
 
               {activeTab === 'portfolio' && (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  {stylist.portfolio_images.map((img, index) => (
-                    <div key={index} className="aspect-square rounded-xl overflow-hidden">
-                      <img src={img} alt="" className="w-full h-full object-cover hover:scale-105 transition-transform" />
-                    </div>
-                  ))}
-                </div>
+                gallery.length === 0 ? (
+                  <EmptyState icon={Star} title="No photos yet" description="This stylist hasn't uploaded their portfolio." />
+                ) : (
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                    {gallery.map((img, index) => (
+                      <div key={index} className="aspect-square rounded-xl overflow-hidden">
+                        <img src={img} alt="" loading="lazy" className="w-full h-full object-cover hover:scale-105 transition-transform" />
+                      </div>
+                    ))}
+                  </div>
+                )
               )}
 
               {activeTab === 'reviews' && (
                 <div className="space-y-4">
-                  {stylist.reviews.map((review) => (
+                  {reviews.length === 0 && (
+                    <EmptyState icon={Star} title="No reviews yet" description="Reviews appear here after customers complete a booking." />
+                  )}
+                  {reviews.map((review) => (
                     <ReviewCard key={review.id} review={review} />
                   ))}
                 </div>
@@ -296,21 +334,29 @@ export default function StylistDetailPage() {
 
               {activeTab === 'about' && (
                 <Card className="p-6">
-                  <h3 className="font-semibold text-white mb-4">About Me</h3>
-                  <p className="text-neutral-400 mb-6">{stylist.bio}</p>
+                  <h3 className="font-semibold text-white mb-4">About</h3>
+                  <p className="text-neutral-400 mb-6">{stylist.bio || 'This stylist has not written a bio yet.'}</p>
 
-                  <h4 className="font-medium text-white mb-3">Certifications</h4>
-                  <div className="flex flex-wrap gap-2 mb-6">
-                    {stylist.certifications.map((cert) => (
-                      <Badge key={cert} variant="secondary">{cert}</Badge>
-                    ))}
-                  </div>
+                  {stylist.certifications.length > 0 && (
+                    <>
+                      <h4 className="font-medium text-white mb-3">Certifications</h4>
+                      <div className="flex flex-wrap gap-2 mb-6">
+                        {stylist.certifications.map((cert) => (
+                          <Badge key={cert} variant="secondary">{cert}</Badge>
+                        ))}
+                      </div>
+                    </>
+                  )}
 
-                  <h4 className="font-medium text-white mb-3">Location</h4>
-                  <p className="text-neutral-400 flex items-center gap-2">
-                    <MapPin className="w-4 h-4" />
-                    {stylist.address}
-                  </p>
+                  {(stylist.location_address || stylist.city) && (
+                    <>
+                      <h4 className="font-medium text-white mb-3">Location</h4>
+                      <p className="text-neutral-400 flex items-center gap-2">
+                        <MapPin className="w-4 h-4" />
+                        {[stylist.location_address, stylist.city].filter(Boolean).join(', ')}
+                      </p>
+                    </>
+                  )}
                 </Card>
               )}
             </motion.div>
@@ -321,29 +367,37 @@ export default function StylistDetailPage() {
             <div className="space-y-4 lg:sticky lg:top-24">
               {/* Booking Card */}
               <Card className="p-6">
-                <div className="mb-4">
-                  <span className="text-sm text-neutral-400">Starting at</span>
-                  <p className="text-3xl font-bold text-white">
-                    {formatCurrency(stylist.starting_price)}
-                  </p>
-                </div>
+                {stylist.starting_price != null && (
+                  <div className="mb-4">
+                    <span className="text-sm text-neutral-400">Starting at</span>
+                    <p className="text-3xl font-bold text-white">
+                      {formatCurrency(stylist.starting_price)}
+                    </p>
+                  </div>
+                )}
 
-                <div className="space-y-3 mb-6">
-                  <Button onClick={handleBookNow} className="w-full">
-                    <Calendar className="w-4 h-4 mr-2" />
-                    Book Now
-                  </Button>
-                  <Button variant="outline" onClick={handleContact} className="w-full">
-                    <MessageSquare className="w-4 h-4 mr-2" />
-                    Contact
-                  </Button>
-                </div>
+                {isOwnProfile ? (
+                  <p className="text-sm text-neutral-400 mb-2">This is how customers see your profile.</p>
+                ) : (
+                  <div className="space-y-3 mb-6">
+                    <Button onClick={() => handleBookNow()} disabled={!canBook} className="w-full">
+                      <Calendar className="w-4 h-4 mr-2" />
+                      {canBook ? 'Book Now' : 'No services yet'}
+                    </Button>
+                    <Button variant="outline" onClick={handleContact} loading={messaging} className="w-full">
+                      <MessageSquare className="w-4 h-4 mr-2" />
+                      Message
+                    </Button>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="ghost" size="icon" className="flex-1">
-                    <Heart className="w-4 h-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="flex-1">
+                  {role !== 'stylist' && role !== 'admin' && !isOwnProfile ? (
+                    <Button variant="ghost" size="icon" className="flex-1" aria-label="Save to favourites" onClick={() => toggle(stylist.id)}>
+                      <Heart className={`w-4 h-4 ${isFavorite(stylist.id) ? 'fill-pink-400 text-pink-400' : ''}`} />
+                    </Button>
+                  ) : <span />}
+                  <Button variant="ghost" size="icon" className="flex-1" aria-label="Share" onClick={handleShare}>
                     <Share2 className="w-4 h-4" />
                   </Button>
                 </div>
@@ -353,14 +407,17 @@ export default function StylistDetailPage() {
               <Card className="p-6">
                 <h3 className="font-semibold text-white mb-4">Working Hours</h3>
                 <div className="space-y-3 text-sm">
-                  {Object.entries(stylist.working_hours).map(([day, hours]) => (
-                    <div key={day} className="flex items-center justify-between">
-                      <span className="capitalize text-neutral-400">{day}</span>
-                      <span className="text-white">
-                        {hours ? `${hours.start} - ${hours.end}` : 'Closed'}
-                      </span>
-                    </div>
-                  ))}
+                  {DAYS.map((day) => {
+                    const hours = stylist.working_hours?.[day]
+                    return (
+                      <div key={day} className="flex items-center justify-between">
+                        <span className="capitalize text-neutral-400">{day}</span>
+                        <span className="text-white">
+                          {hours?.start && hours?.end ? `${hours.start} - ${hours.end}` : 'Closed'}
+                        </span>
+                      </div>
+                    )
+                  })}
                 </div>
               </Card>
             </div>

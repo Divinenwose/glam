@@ -3,7 +3,7 @@
 // browser before returning to the site. The request is authenticated by the
 // x-paystack-signature header (HMAC-SHA512 of the raw body with the secret key).
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { finalizeTransaction, isValidWebhookSignature } from '../_shared/paystack.ts'
+import { ensureBooking, finalizeTransaction, isValidWebhookSignature } from '../_shared/paystack.ts'
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
@@ -32,6 +32,13 @@ Deno.serve(async (req) => {
     if (result.state === 'error') {
       console.error('paystack-webhook:', result.message)
       return new Response('Temporary error', { status: 500 }) // Paystack will retry
+    }
+    if (result.state === 'completed') {
+      const outcome = await ensureBooking(admin, secret, event.data.reference)
+      if (outcome.state === 'error') {
+        console.error('paystack-webhook: booking', outcome.message)
+        return new Response('Temporary error', { status: 500 })
+      }
     }
   }
 

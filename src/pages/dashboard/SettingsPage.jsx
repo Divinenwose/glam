@@ -1,123 +1,103 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Bell, Lock, Globe, ChevronRight, User, Shield } from 'lucide-react'
-import { Card, Button } from '../../components/ui'
+import { Bell, Lock, LogOut } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { Card, Button } from '../../components/ui'
+import { useAuth } from '../../context/AuthContext'
+import { supabase } from '../../lib/supabase'
 
-const settingsGroups = [
-  {
-    title: 'Notifications',
-    icon: Bell,
-    settings: [
-      { id: 'email_notifications', label: 'Email Notifications', description: 'Receive updates about your bookings via email' },
-      { id: 'push_notifications', label: 'Push Notifications', description: 'Receive notifications on your device' },
-      { id: 'sms_notifications', label: 'SMS Notifications', description: 'Receive text message updates' },
-    ],
-  },
-  {
-    title: 'Privacy & Security',
-    icon: Shield,
-    settings: [
-      { id: 'two_factor', label: 'Two-Factor Authentication', description: 'Add an extra layer of security to your account' },
-      { id: 'login_alerts', label: 'Login Alerts', description: 'Get notified when someone logs into your account' },
-    ],
-  },
+const PREFS = [
+  { id: 'notify_bookings', label: 'Booking updates', description: 'Show in-app notifications when a booking is made, confirmed, completed or cancelled' },
+  { id: 'notify_messages', label: 'New messages', description: 'Show an unread badge when someone sends you a message' },
 ]
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState({
-    email_notifications: true,
-    push_notifications: true,
-    sms_notifications: false,
-    two_factor: false,
-    login_alerts: true,
-  })
+  const { user, profile, refreshProfile, signOut } = useAuth()
+  const navigate = useNavigate()
+  const saved = profile?.settings || {}
+  const [prefs, setPrefs] = useState({ notify_bookings: saved.notify_bookings !== false, notify_messages: saved.notify_messages !== false })
+  const [pw, setPw] = useState({ next: '', confirm: '' })
+  const [busy, setBusy] = useState(false)
 
-  const handleToggle = (id) => {
-    setSettings((prev) => ({ ...prev, [id]: !prev[id] }))
+  const toggle = async (id) => {
+    const next = { ...prefs, [id]: !prefs[id] }
+    setPrefs(next)
+    const { error } = await supabase.from('profiles').update({ settings: { ...saved, ...next } }).eq('id', user.id)
+    if (error) { setPrefs(prefs); return toast.error('Could not save your setting.') }
+    refreshProfile()
     toast.success('Settings saved')
   }
 
+  const changePassword = async (e) => {
+    e.preventDefault()
+    if (pw.next.length < 8) return toast.error('Use at least 8 characters.')
+    if (pw.next !== pw.confirm) return toast.error('The passwords do not match.')
+    setBusy(true)
+    const { error } = await supabase.auth.updateUser({ password: pw.next })
+    setBusy(false)
+    if (error) return toast.error(error.message || 'Could not change your password.')
+    setPw({ next: '', confirm: '' })
+    toast.success('Password updated')
+  }
+
+  const handleSignOut = async () => { await signOut(); navigate('/') }
+
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-2xl font-display font-bold text-white mb-2">
-          Settings
-        </h1>
-        <p className="text-neutral-400">
-          Customize your preferences and account settings.
-        </p>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="text-2xl font-display font-bold text-white mb-2">Settings</h1>
+        <p className="text-neutral-400">Manage your password and what you see in the app.</p>
       </motion.div>
 
-      {/* Settings Groups */}
-      {settingsGroups.map((group, index) => (
-        <motion.div
-          key={group.title}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: index * 0.1 }}
-        >
-          <Card className="p-0 overflow-hidden">
-            <div className="flex items-center gap-4 p-4 border-b border-neutral-700">
-              <div className="p-2 rounded-lg bg-neutral-800">
-                <group.icon className="w-5 h-5 text-neutral-300" />
-              </div>
-              <div>
-                <h3 className="font-medium text-white">{group.title}</h3>
-              </div>
-            </div>
-            <div className="divide-y divide-neutral-700">
-              {group.settings.map((setting) => (
-                <div
-                  key={setting.id}
-                  onClick={() => handleToggle(setting.id)}
-                  className="flex items-center justify-between p-4 cursor-pointer hover:bg-neutral-800"
-                >
-                  <div className="flex-1">
-                    <p className="font-medium text-white">{setting.label}</p>
-                    <p className="text-sm text-neutral-400">{setting.description}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className={`relative w-14 h-8 rounded-full transition-colors ${
-                      settings[setting.id] ? 'bg-burgundy-600' : 'bg-neutral-600'
-                    }`}
-                  >
-                    <div
-                      className={`absolute top-1 w-6 h-6 rounded-full bg-neutral-900 transition-transform ${
-                        settings[setting.id] ? 'translate-x-7' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </motion.div>
-      ))}
-
-      {/* Account Actions */}
       <Card className="p-6">
-        <h3 className="font-medium text-white mb-4">Account</h3>
-        <div className="space-y-3">
-          <Button variant="outline" className="w-full justify-between">
-            <span>Change Password</span>
-            <Lock className="w-4 h-4" />
-          </Button>
-          <Button variant="outline" className="w-full justify-between">
-            <span>Download My Data</span>
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-          <Button variant="ghost" className="w-full justify-between text-red-500 hover:bg-red-900/10">
-            <span>Delete Account</span>
-            <ChevronRight className="w-4 h-4" />
-          </Button>
+        <div className="flex items-center gap-3 mb-4">
+          <Bell className="w-5 h-5 text-gold-400" />
+          <h2 className="font-semibold text-white">In-app notifications</h2>
         </div>
+        <p className="text-xs text-neutral-500 mb-4">These control what appears inside GlamBook. We don't send emails or texts yet.</p>
+        <div className="divide-y divide-neutral-800">
+          {PREFS.map((p) => (
+            <div key={p.id} className="flex items-center justify-between gap-4 py-4">
+              <div>
+                <p className="font-medium text-white">{p.label}</p>
+                <p className="text-sm text-neutral-400">{p.description}</p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={prefs[p.id]}
+                aria-label={p.label}
+                onClick={() => toggle(p.id)}
+                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${prefs[p.id] ? 'bg-burgundy-600' : 'bg-neutral-700'}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${prefs[p.id] ? 'translate-x-5' : ''}`} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <Lock className="w-5 h-5 text-gold-400" />
+          <h2 className="font-semibold text-white">Change password</h2>
+        </div>
+        <form onSubmit={changePassword} className="space-y-4 max-w-sm">
+          <div>
+            <label className="label">New password</label>
+            <input type="password" autoComplete="new-password" className="input" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} minLength={8} required />
+          </div>
+          <div>
+            <label className="label">Confirm new password</label>
+            <input type="password" autoComplete="new-password" className="input" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
+          </div>
+          <Button type="submit" loading={busy}>Update password</Button>
+        </form>
+      </Card>
+
+      <Card className="p-6">
+        <Button variant="outline" onClick={handleSignOut}><LogOut className="w-4 h-4 mr-2" />Sign out</Button>
       </Card>
     </div>
   )
 }
-

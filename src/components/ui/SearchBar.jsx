@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, Search, Calendar, Banknote, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Input } from './Modal'
+import { supabase } from '../../lib/supabase'
 import { SERVICE_CATEGORIES, PRICE_RANGES } from '../../constants'
 
 export default function SearchBar({ variant = 'hero', className, onSearch }) {
@@ -16,7 +17,17 @@ export default function SearchBar({ variant = 'hero', className, onSearch }) {
   const [showServiceDropdown, setShowServiceDropdown] = useState(false)
   const [showBudgetDropdown, setShowBudgetDropdown] = useState(false)
 
-  const cities = ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose']
+  // Cities where approved stylists really work
+  const [cities, setCities] = useState([])
+  useEffect(() => {
+    let cancelled = false
+    supabase.from('public_stylists').select('city').then(({ data }) => {
+      if (cancelled) return
+      const set = new Set((data || []).map((r) => (r.city || '').trim()).filter(Boolean))
+      setCities([...set].sort())
+    })
+    return () => { cancelled = true }
+  }, [])
   const filteredCities = location ? cities.filter(c => c.toLowerCase().includes(location.toLowerCase())) : cities
   const filteredServices = service ? SERVICE_CATEGORIES.filter(s => s.name.toLowerCase().includes(service.toLowerCase())) : SERVICE_CATEGORIES
 

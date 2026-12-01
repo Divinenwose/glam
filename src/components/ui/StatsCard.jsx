@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { Card } from './Modal'
 
 export function StatsCard({ title, value, change, changeType = 'positive', icon: Icon, index = 0 }) {
+  const hasChange = change !== undefined && change !== null && change !== ''
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -14,15 +15,9 @@ export function StatsCard({ title, value, change, changeType = 'positive', icon:
           <div className="p-2 rounded-lg bg-burgundy-900/20">
             <Icon className="w-5 h-5 text-gold-400" />
           </div>
-          {change && (
-            <div className={`flex items-center gap-1 text-sm font-medium ${
-              changeType === 'positive' ? 'text-emerald-400' : 'text-red-400'
-            }`}>
-              {changeType === 'positive' ? (
-                <ArrowUpRight className="w-4 h-4" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4" />
-              )}
+          {hasChange && (
+            <div className={`flex items-center gap-1 text-sm font-medium ${changeType === 'positive' ? 'text-emerald-400' : 'text-red-400'}`}>
+              {changeType === 'positive' ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
               {change}%
             </div>
           )}
@@ -42,10 +37,7 @@ export function DashboardChartCard({ title, children, className }) {
       <div className="p-4 border-b border-neutral-800">
         <h3 className="font-semibold text-white">{title}</h3>
       </div>
-      <div className="p-4">
-        {children}
-      </div>
+      <div className="p-4">{children}</div>
     </Card>
   )
 }
-

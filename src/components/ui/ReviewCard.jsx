@@ -17,15 +17,15 @@ export function ReviewCard({ review, index = 0 }) {
         <Quote className="absolute top-5 right-5 w-10 h-10 text-gold-500/15" />
         <div className="flex items-start gap-3 flex-1">
           <Avatar
-            src={review.customer?.avatar_url}
-            alt={review.customer?.full_name}
+            src={review.reviewer_avatar || review.customer?.avatar_url}
+            alt={review.reviewer_name || review.customer?.full_name}
             size="md"
           />
           <div className="flex-1">
             <div className="flex items-start justify-between">
               <div>
                 <h4 className="font-medium text-white">
-                  {review.customer?.full_name || 'Anonymous'}
+                  {review.reviewer_name || review.customer?.full_name || 'Customer'}
                 </h4>
                 <div className="flex items-center gap-2 mt-1">
                   <StarRating rating={review.rating} />
@@ -39,6 +39,12 @@ export function ReviewCard({ review, index = 0 }) {
               <p className="mt-4 text-neutral-300 leading-relaxed">
                 {review.comment}
               </p>
+            )}
+            {review.stylist_reply && (
+              <div className="mt-4 rounded-xl border border-gold-500/20 bg-burgundy-900/30 p-3">
+                <p className="text-xs uppercase tracking-wide text-gold-400 mb-1">Reply from the stylist</p>
+                <p className="text-sm text-neutral-300">{review.stylist_reply}</p>
+              </div>
             )}
             {review.images?.length > 0 && (
               <div className="flex gap-2 mt-3">

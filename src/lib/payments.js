@@ -14,7 +14,9 @@ async function friendlyError(error, fallback) {
 
 /**
  * Ask the server to create a Paystack transaction for a booking.
- * The browser sends only the booking choices; the server decides the price.
+ * `details` = { serviceId (uuid of a row in `services`), serviceType: 'salon' | 'home',
+ *               date: 'YYYY-MM-DD', time: 'HH:MM', address, notes }.
+ * The server looks up the stylist and price itself; the browser never sends an amount.
  * Returns { authorization_url, reference, amount }.
  */
 export async function createPayment(details) {
@@ -24,7 +26,11 @@ export async function createPayment(details) {
   return data
 }
 
-/** Ask the server to confirm a payment with Paystack. Returns { state, amount, booking, ... }. */
+/**
+ * Ask the server to confirm a payment with Paystack and make sure the booking exists.
+ * Returns { state: 'completed' | 'failed' | 'pending', booking_id, amount, booking: {...} }.
+ * A failed result may carry reason: 'slot_taken' (the customer was refunded automatically).
+ */
 export async function verifyPayment(reference) {
   const { data, error } = await supabase.functions.invoke('paystack-verify', { body: { reference } })
   if (error) throw new Error(await friendlyError(error, 'Could not confirm the payment right now.'))

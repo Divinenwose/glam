@@ -11,19 +11,19 @@ const faqCategories = [
     faqs: [
       {
         question: 'How do I book a hairstylist?',
-        answer: 'To book a hairstylist, search for stylists in your area using our search bar. Browse through profiles, view their portfolio, services, and reviews. Select your preferred appointment time, choose the service you want, and complete the booking by paying online or selecting another payment method.',
+        answer: 'To book a hairstylist, search for stylists using our search bar, open a profile, choose a service, pick a date and an available time, and pay securely online. The stylist then confirms your booking and you are notified.',
       },
       {
         question: 'Can I cancel or reschedule my appointment?',
-        answer: 'Yes, you can cancel or reschedule your appointment up to 24 hours before the scheduled time without any penalty. Go to your Bookings page, find the appointment, and click "Reschedule" or "Cancel". Cancellations made less than 24 hours before may be subject to a cancellation fee.',
+        answer: 'Yes. From your Bookings page you can cancel a booking. If it is still awaiting confirmation, or the appointment is more than 24 hours away, you get a full refund. Cancelling less than 24 hours before a confirmed appointment is not refunded. To change the time, cancel and book a new slot.',
       },
       {
         question: 'What happens if the stylist cancels?',
-        answer: 'If a stylist cancels your appointment, you will receive a full refund automatically. We also help you find alternative stylists with similar availability. Repeated cancellations by stylists may result in their removal from the platform.',
+        answer: 'If a stylist declines or cancels your appointment, you receive a full refund automatically to your original payment method.',
       },
       {
         question: 'How far in advance should I book?',
-        answer: 'We recommend booking at least 2-3 days in advance for regular appointments. For special occasions like weddings or events, book at least 2-4 weeks ahead to ensure availability of your preferred stylist.',
+        answer: 'We recommend booking a few days ahead for regular appointments. For weddings or events, book a few weeks ahead. Bookings need at least one hour of notice.',
       },
     ],
   },
@@ -33,19 +33,19 @@ const faqCategories = [
     faqs: [
       {
         question: 'What payment methods are accepted?',
-        answer: 'We accept major credit and debit cards (Visa, Mastercard, American Express), bank transfers, and wallet payments. Some stylists also accept cash payments directly. You can select your preferred payment method during checkout.',
+        answer: 'Payments are processed securely by Paystack. You can pay by debit/credit card, bank transfer or USSD. All prices are in Naira (₦).',
       },
       {
         question: 'When am I charged for the booking?',
-        answer: 'For most bookings, you are charged at the time of confirmation. For home services, payment is held in escrow and released to the stylist 24 hours after the service is completed to ensure satisfaction.',
+        answer: 'You pay the full amount (service price plus the platform fee) when you book. The stylist is only paid after the service is marked completed.',
       },
       {
         question: 'Is there a platform fee?',
-        answer: 'Customers do not pay any platform fees - the listed price is what you pay. Stylists pay a small commission on each booking (typically 15-20%) which covers payment processing, insurance, and platform maintenance.',
+        answer: 'The price you see is the stylist\'s price. A small flat platform fee is added at checkout and shown before you pay. Stylists keep the full price of their service.',
       },
       {
         question: 'How do refunds work?',
-        answer: 'Refunds are processed automatically for cancellations made more than 24 hours in advance. For service-related issues, contact our support team within 48 hours of your appointment. Refunds typically appear in your account within 5-7 business days.',
+        answer: 'Eligible refunds are started automatically. Banks usually take 5-10 working days to show the money in your account. If something is wrong with a service, contact our support team.',
       },
     ],
   },
@@ -55,19 +55,19 @@ const faqCategories = [
     faqs: [
       {
         question: 'How do I become a stylist on GlamBook?',
-        answer: 'Sign up as a stylist, complete your profile with photos of your work, list your services and pricing, and submit verification documents (government ID and proof of experience). Our team reviews applications within 2-3 business days.',
+        answer: 'Sign up as a stylist, complete your profile with your business details, photos, opening hours and services with prices. Our team then reviews and approves your profile before it appears in search.',
       },
       {
         question: 'What are the requirements to join?',
-        answer: 'You must be 18+ years old, have training or experience in hairstyling, have a professional portfolio, and be authorized to work. Government ID verification is mandatory for the verification badge.',
+        answer: 'Stylists should have training or experience in hairstyling and a portfolio of their work. Our team reviews every profile before approval.',
       },
       {
         question: 'How much does it cost to use GlamBook?',
-        answer: 'Creating a profile is free. GlamBook charges a small commission (15-20%) on each completed booking. There are no monthly fees or hidden costs. You keep the majority of your earnings.',
+        answer: 'Creating a profile is free. Customers pay a small flat platform fee on top of your price, so you keep the full price of each service.',
       },
       {
         question: 'How do I get paid?',
-        answer: 'Earnings are transferred to your linked bank account automatically. Payouts are processed within 3-5 business days after the service is completed. You can track your earnings in real-time from your dashboard.',
+        answer: 'Once a booking is marked completed, the earnings are added to your balance. Add your bank account in Earnings and request a withdrawal. Our team pays it out and marks it as paid.',
       },
     ],
   },
@@ -77,19 +77,19 @@ const faqCategories = [
     faqs: [
       {
         question: 'How are stylists verified?',
-        answer: 'All stylists undergo a verification process including government ID verification, phone number verification, and portfolio review. Verified stylists display a green badge on their profile. Some stylists also complete additional background checks.',
+        answer: 'Every stylist is reviewed and approved by our team before appearing on GlamBook. Approved stylists are the only ones customers can find and book.',
       },
       {
         question: 'Is my personal information safe?',
-        answer: 'Yes, we take data security seriously. Your payment information is encrypted and never stored on our servers. Personal information is protected by industry-standard security measures. Read our Privacy Policy for details.',
+        answer: 'Yes. Card details are entered on Paystack\'s secure checkout and are never stored on our servers.',
       },
       {
         question: 'What if I have a bad experience?',
-        answer: 'Contact our support team immediately if you have any issues. We have a satisfaction guarantee policy and can help resolve disputes between clients and stylists. Serious violations of our community guidelines result in account removal.',
+        answer: 'Contact our support team through the Contact page and include your booking details. We will look into it and help resolve it.',
       },
       {
         question: 'Are the reviews authentic?',
-        answer: 'Yes, all reviews come from verified bookings. We have systems in place to detect and remove fake reviews. Only clients who have completed appointments can leave reviews, ensuring authenticity.',
+        answer: 'Yes. Only customers who have a completed booking can leave a review, and each booking can be reviewed once.',
       },
     ],
   },
