@@ -3,14 +3,12 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import Navbar from './Navbar'
 import Footer from './Footer'
-import { ScrollProgress } from '../motion'
 import { LoadingSpinner } from '../ui'
 
 export default function PublicLayout() {
   const { pathname } = useLocation()
   return (
     <div className="min-h-screen flex flex-col">
-      <ScrollProgress />
       <Navbar />
       <motion.main
         key={pathname}

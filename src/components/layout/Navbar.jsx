@@ -60,11 +60,6 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', onClick)
   }, [profileOpen])
 
-  useEffect(() => {
-    document.body.style.overflow = mobileMenuOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
-  }, [mobileMenuOpen])
-
   const isActive = (path) => location.pathname === path
 
   const handleSignOut = async () => {

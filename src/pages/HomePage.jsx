@@ -194,9 +194,9 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 16, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.7 }}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-gold-500/40 bg-gold-500/10 text-gold-200 text-sm font-medium mb-8 backdrop-blur-md"
+                className="inline-flex max-w-full items-center gap-2 px-4 sm:px-5 py-2 rounded-full border border-gold-500/40 bg-gold-500/10 text-gold-200 text-xs sm:text-sm font-medium whitespace-nowrap mb-8 backdrop-blur-md"
               >
-                <Sparkles className="w-4 h-4 text-gold-300" />
+                <Sparkles className="w-4 h-4 shrink-0 text-gold-300" />
                 {stylists.length > 0
                   ? `${stylists.length} approved ${stylists.length === 1 ? 'hairstylist' : 'hairstylists'} ready to book`
                   : 'Premium hairstylist booking, made simple'}
