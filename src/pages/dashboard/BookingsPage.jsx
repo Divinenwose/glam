@@ -1,125 +1,82 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookingCard, Card } from '../../components/ui'
+import { Calendar, Search } from 'lucide-react'
+import { BookingCard, Card, EmptyState, Button, LoadingSpinner } from '../../components/ui'
+import { CancelBookingModal } from '../../components/ui/CancelBookingModal'
+import { useAuth } from '../../context/AuthContext'
+import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { fetchMyBookings } from '../../lib/myBookings'
 
-const mockBookings = [
-  {
-    id: '1',
-    stylist: { name: 'Jasmine Williams', avatar_url: null },
-    service: { name: 'Box Braids' },
-    booking_date: '2024-02-15',
-    booking_time: '10:00',
-    amount: 46500,
-    status: 'confirmed',
-    service_type: 'salon',
-    service_address: '123 Beauty Lane, New York, NY',
-  },
-  {
-    id: '2',
-    stylist: { name: 'Marcus Johnson', avatar_url: null },
-    service: { name: 'Fade Haircut' },
-    booking_date: '2024-02-10',
-    booking_time: '14:30',
-    amount: 15000,
-    status: 'completed',
-    service_type: 'salon',
-  },
-  {
-    id: '3',
-    stylist: { name: 'Amara Chen', avatar_url: null },
-    service: { name: 'Hair Coloring' },
-    booking_date: '2024-02-05',
-    booking_time: '11:00',
-    amount: 60000,
-    status: 'completed',
-    service_type: 'home',
-  },
-  {
-    id: '4',
-    stylist: { name: 'Taylor Smith', avatar_url: null },
-    service: { name: 'Bridal Hairstyling' },
-    booking_date: '2024-01-20',
-    booking_time: '09:00',
-    amount: 90000,
-    status: 'cancelled',
-    service_type: 'salon',
-  },
+const TABS = [
+  { id: 'upcoming', label: 'Upcoming', match: (b) => ['pending', 'confirmed', 'in_progress'].includes(b.status) },
+  { id: 'completed', label: 'Completed', match: (b) => b.status === 'completed' },
+  { id: 'cancelled', label: 'Cancelled', match: (b) => ['cancelled', 'refunded'].includes(b.status) },
 ]
 
 export default function BookingsPage() {
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('upcoming')
-  const [bookings, setBookings] = useState([])
+  const [cancelling, setCancelling] = useState(null)
 
-  const filteredBookings = bookings.filter((booking) => {
-    if (activeTab === 'upcoming') return ['confirmed', 'pending'].includes(booking.status)
-    if (activeTab === 'completed') return booking.status === 'completed'
-    if (activeTab === 'cancelled') return ['cancelled', 'refunded'].includes(booking.status)
-    return true
+  const { data, loading, error, refetch } = useLiveQuery(() => fetchMyBookings(user.id), [user?.id], {
+    enabled: !!user?.id,
+    realtime: [{ table: 'bookings', filter: `customer_id=eq.${user?.id}` }],
   })
 
-  useEffect(() => {
-    setBookings(mockBookings)
-  }, [])
+  const bookings = data || []
+  const tab = TABS.find((t) => t.id === activeTab)
+  const filtered = bookings.filter(tab.match)
+  const counts = Object.fromEntries(TABS.map((t) => [t.id, bookings.filter(t.match).length]))
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-2xl font-display font-bold text-white mb-2">
-          My Bookings
-        </h1>
-        <p className="text-neutral-400">
-          View and manage all your appointments.
-        </p>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="text-2xl font-display font-bold text-white mb-2">My Bookings</h1>
+        <p className="text-neutral-400">View and manage all your appointments.</p>
       </motion.div>
 
-      {/* Tabs */}
       <div className="border-b border-neutral-700">
-        <div className="flex gap-8">
-          {[
-            { id: 'upcoming', label: 'Upcoming' },
-            { id: 'completed', label: 'Completed' },
-            { id: 'cancelled', label: 'Cancelled' },
-          ].map((tab) => (
+        <div className="flex gap-8 overflow-x-auto">
+          {TABS.map((t) => (
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`pb-4 px-1 font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'text-gold-400 border-b-2 border-gold-500/50'
-                  : 'text-neutral-400'
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`pb-4 px-1 font-medium transition-colors whitespace-nowrap ${
+                activeTab === t.id ? 'text-gold-400 border-b-2 border-gold-500/50' : 'text-neutral-400'
               }`}
             >
-              {tab.label}
+              {t.label}
+              {counts[t.id] > 0 && <span className="ml-2 text-xs text-neutral-500">{counts[t.id]}</span>}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Bookings List */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {filteredBookings.map((booking, index) => (
-          <motion.div
-            key={booking.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-          >
-            <BookingCard booking={booking} />
-          </motion.div>
-        ))}
-      </div>
-
-      {filteredBookings.length === 0 && (
-        <Card className="p-12 text-center">
-          <p className="text-neutral-400">
-            No bookings in this category.
-          </p>
+      {error ? (
+        <Card className="p-6 text-center text-red-300">We couldn't load your bookings. Please refresh the page.</Card>
+      ) : loading ? (
+        <div className="py-16 flex justify-center"><LoadingSpinner size="lg" /></div>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Calendar}
+            title={`No ${tab.label.toLowerCase()} bookings`}
+            description={activeTab === 'upcoming' ? 'Find a stylist and book your next appointment.' : 'Nothing here yet.'}
+            action={activeTab === 'upcoming' && (
+              <Link to="/stylists"><Button><Search className="w-4 h-4 mr-2" />Find a stylist</Button></Link>
+            )}
+          />
         </Card>
+      ) : (
+        <div className="grid md:grid-cols-2 gap-4">
+          {filtered.map((booking, index) => (
+            <BookingCard key={booking.id} booking={booking} index={index} onCancel={setCancelling} />
+          ))}
+        </div>
       )}
+
+      <CancelBookingModal booking={cancelling} onClose={() => setCancelling(null)} onDone={refetch} />
     </div>
   )
 }
-

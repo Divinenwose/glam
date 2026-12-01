@@ -101,6 +101,7 @@ export async function finalizeTransaction(
   if (error) return { state: 'error', message: error.message }
   if (!row) return { state: 'not_found' }
   if (row.status === 'completed') return { state: 'completed', payment: row, alreadyCompleted: true }
+  if (row.status === 'refunded') return { state: 'failed', payment: row, reason: 'refunded' }
 
   const verify = await paystackRequest(
     `/transaction/verify/${encodeURIComponent(reference)}`,
@@ -171,4 +172,101 @@ export async function finalizeTransaction(
 
   // 'abandoned', 'ongoing', 'pending', 'processing', 'queued' -> still waiting
   return { state: 'pending', payment: row, gatewayStatus: String(tx.status) }
+}
+
+// ───────────────────────── bookings & refunds ─────────────────────────
+
+const money = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`
+
+export type RefundResult = { ok: true; refundId: string | null } | { ok: false; message: string }
+
+/**
+ * Asks Paystack to refund a transaction (full amount unless `amountNaira` is given) and
+ * records it: the original payment becomes 'refunded' and a 'refund' row is added for the
+ * customer's history. If Paystack refuses, nothing is marked refunded; the error is saved
+ * on the payment so an admin can follow up.
+ */
+export async function refundPayment(
+  admin: AdminClient,
+  secret: string,
+  reference: string,
+  reason: string,
+  fetchImpl: FetchLike = fetch,
+  amountNaira?: number,
+): Promise<RefundResult> {
+  const { data: pay } = await admin.from('payments').select('*').eq('reference', reference).maybeSingle()
+  if (!pay) return { ok: false, message: 'Payment not found' }
+  if (pay.status === 'refunded') return { ok: true, refundId: null }
+
+  const amount = amountNaira ?? Number(pay.amount)
+  const res = await paystackRequest(
+    '/refund',
+    secret,
+    { method: 'POST', body: JSON.stringify({ transaction: reference, amount: Math.round(amount * 100) }) },
+    fetchImpl,
+  )
+  if (!res.ok || !res.body?.status) {
+    const message = String(res.body?.message ?? `Paystack error ${res.status}`)
+    await admin
+      .from('payments')
+      .update({ metadata: { ...(pay.metadata ?? {}), refund_error: message, refund_reason: reason }, updated_at: new Date().toISOString() })
+      .eq('reference', reference)
+    return { ok: false, message }
+  }
+
+  const refundId = res.body?.data?.id != null ? String(res.body.data.id) : null
+  await admin
+    .from('payments')
+    .update({
+      status: 'refunded',
+      updated_at: new Date().toISOString(),
+      metadata: { ...(pay.metadata ?? {}), refund_reason: reason, refund_error: null },
+    })
+    .eq('reference', reference)
+  await admin.from('payments').insert({
+    user_id: pay.user_id,
+    booking_id: pay.booking_id ?? null,
+    amount,
+    currency: pay.currency ?? 'NGN',
+    type: 'refund',
+    status: 'completed',
+    gateway: 'paystack',
+    payment_method: pay.payment_method ?? null,
+    reference: `RF-${crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase()}`,
+    paid_at: new Date().toISOString(),
+    metadata: { original_reference: reference, reason, paystack_refund_id: refundId, paystack_status: res.body?.data?.status ?? null },
+  })
+  await admin.from('notifications').insert({
+    user_id: pay.user_id,
+    type: 'payment',
+    title: 'Refund on the way',
+    message: `${money(amount)} is being refunded to your original payment method. Banks can take 5-10 working days.`,
+    data: { reference },
+  })
+  return { ok: true, refundId }
+}
+
+export type BookingOutcome =
+  | { state: 'created' | 'exists' }
+  | { state: 'slot_taken'; refunded: boolean }
+  | { state: 'error'; message: string }
+
+/**
+ * Turns a COMPLETED payment into a booking (safe to call many times). If someone else took
+ * the time slot while this customer was paying, the customer is refunded automatically.
+ */
+export async function ensureBooking(
+  admin: AdminClient,
+  secret: string,
+  reference: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<BookingOutcome> {
+  const { data, error } = await admin.rpc('create_booking_from_payment', { p_reference: reference })
+  if (error) return { state: 'error', message: error.message }
+  if (data === 'created' || data === 'exists') return { state: data }
+  if (data === 'slot_taken') {
+    const refund = await refundPayment(admin, secret, reference, 'slot_taken', fetchImpl)
+    return { state: 'slot_taken', refunded: refund.ok }
+  }
+  return { state: 'error', message: `Could not create booking (${data})` }
 }

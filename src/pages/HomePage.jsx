@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import {
@@ -8,98 +8,16 @@ import {
 import SearchBar from '../components/ui/SearchBar'
 import { StylistCard } from '../components/ui/StylistCard'
 import { ReviewCard } from '../components/ui/ReviewCard'
+import { EmptyState } from '../components/ui'
+import { useLiveQuery, unwrap } from '../hooks/useLiveQuery'
+import { useFavorites } from '../hooks/useFavorites'
+import { supabase } from '../lib/supabase'
+import { fetchStylists } from '../lib/stylists'
+import { SERVICE_CATEGORIES } from '../constants'
 import {
   Reveal, Stagger, StaggerItem, SplitWords, Counter, Marquee,
   SpotlightCard, Parallax, Float, Sparkles as SparkleField,
 } from '../components/motion'
-
-const featuredStylists = [
-  {
-    id: '1',
-    name: 'Jasmine Williams',
-    title: 'Braiding Specialist',
-    city: 'New York',
-    rating: 4.9,
-    review_count: 128,
-    experience_years: 8,
-    starting_price: 25500,
-    specializations: ['Braids', 'Cornrows', 'Twists'],
-    is_verified: true,
-    image: 'https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '2',
-    name: 'Marcus Johnson',
-    title: 'Master Barber',
-    city: 'Los Angeles',
-    rating: 4.8,
-    review_count: 95,
-    experience_years: 12,
-    starting_price: 13500,
-    specializations: ["Men's Haircuts", 'Fades', 'Beard Trim'],
-    is_verified: true,
-    image: 'https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '3',
-    name: 'Amara Chen',
-    title: 'Hair Colorist',
-    city: 'Chicago',
-    rating: 4.95,
-    review_count: 156,
-    experience_years: 6,
-    starting_price: 36000,
-    specializations: ['Hair Coloring', 'Balayage', 'Highlights'],
-    is_verified: true,
-    image: 'https://images.pexels.com/photos/1747539/pexels-photo-1747539.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-  {
-    id: '4',
-    name: 'Kofi Asante',
-    title: 'Natural Hair Expert',
-    city: 'Houston',
-    rating: 4.85,
-    review_count: 72,
-    experience_years: 5,
-    starting_price: 22500,
-    specializations: ['Natural Hair', 'Locs', 'Hair Treatment'],
-    is_verified: true,
-    image: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=600',
-  },
-]
-
-const popularHairstyles = [
-  { name: 'Braids', image: 'https://images.pexels.com/photos/1654748/pexels-photo-1654748.jpeg?auto=compress&cs=tinysrgb&w=400' },
-  { name: 'Cornrows', image: 'https://images.pexels.com/photos/3993309/pexels-photo-3993309.jpeg?auto=compress&cs=tinysrgb&w=400' },
-  { name: 'Locs', image: 'https://images.pexels.com/photos/1040880/pexels-photo-1040880.jpeg?auto=compress&cs=tinysrgb&w=400' },
-  { name: 'Fade', image: 'https://images.pexels.com/photos/1709530/pexels-photo-1709530.jpeg?auto=compress&cs=tinysrgb&w=400' },
-  { name: 'Balayage', image: 'https://images.pexels.com/photos/1529036/pexels-photo-1529036.jpeg?auto=compress&cs=tinysrgb&w=400' },
-  { name: 'Bridal Hair', image: 'https://images.pexels.com/photos/1529036/pexels-photo-1529036.jpeg?auto=compress&cs=tinysrgb&w=400' },
-]
-
-const reviews = [
-  {
-    id: '1',
-    rating: 5,
-    comment: "Jasmine did an amazing job with my box braids! She was professional, on time, and the braids turned out perfectly. I've already recommend her to all my friends.",
-    created_at: '2024-01-15',
-    customer: { full_name: 'Aisha M.', avatar_url: null },
-  },
-  {
-    id: '2',
-    rating: 5,
-    comment: "Best haircut I've ever had. Marcus really knows his craft. The attention to detail is unmatched. Definitely booking again!",
-    created_at: '2024-01-10',
-    customer: { full_name: 'David K.', avatar_url: null },
-  },
-  {
-    id: '3',
-    rating: 5,
-    comment: 'Amara transformed my hair with the most beautiful balayage. The color is exactly what I wanted. Highly recommend for anyone looking for color services.',
-    created_at: '2024-01-08',
-    customer: { full_name: 'Sarah L.', avatar_url: null },
-  },
-]
 
 const faqs = [
   {
@@ -108,15 +26,15 @@ const faqs = [
   },
   {
     question: 'What payment methods are accepted?',
-    answer: 'We accept credit/debit cards, bank transfers, and wallet payments. Some stylists also accept cash payments directly.',
+    answer: 'Payments are made securely online through Paystack: debit/credit card, bank transfer or USSD. All prices are in Naira (₦).',
   },
   {
     question: 'Can I get a refund if I\'m not satisfied?',
-    answer: 'Yes, we offer a satisfaction guarantee. If the service doesn\'t meet expectations, contact us within 24 hours for a review and possible refund.',
+    answer: 'If a stylist declines or cancels, you are refunded in full automatically. If you cancel, you get a full refund when the booking is still awaiting confirmation or is more than 24 hours away.',
   },
   {
     question: 'How do stylists get verified?',
-    answer: 'Stylists undergo a verification process including ID verification, portfolio review, and skill assessment to ensure quality and safety.',
+    answer: 'Every stylist is reviewed and approved by our team before they appear on GlamBook.',
   },
 ]
 
@@ -124,12 +42,12 @@ const whyChooseUs = [
   {
     icon: Shield,
     title: 'Verified Professionals',
-    description: 'All stylists are thoroughly verified with ID checks, portfolio reviews, and background checks for your safety.',
+    description: 'Every stylist is reviewed and approved by our team before customers can find and book them.',
   },
   {
     icon: Star,
     title: 'Quality Guaranteed',
-    description: 'We stand behind our stylists. If you\'re not satisfied, we\'ll work to make it right.',
+    description: 'Cancelled by the stylist? You are refunded automatically. Every review comes from a completed booking.',
   },
   {
     icon: Clock,
@@ -147,7 +65,7 @@ const steps = [
   {
     number: '01',
     title: 'Search & Discover',
-    description: 'Browse verified hairstylists in your area by location, service, rating, and price.',
+    description: 'Browse approved hairstylists by location, service, rating, and price.',
   },
   {
     number: '02',
@@ -169,13 +87,6 @@ const steps = [
 const marqueeItems = [
   'Box Braids', 'Silk Press', 'Balayage', 'Locs', 'Bridal Styling', 'Fades',
   'Knotless Braids', 'Color Correction', 'Natural Hair', 'Cornrows', 'Twists', 'Updos',
-]
-
-const stats = [
-  { to: 10000, suffix: '+', label: 'Verified Stylists', icon: Scissors },
-  { to: 250000, suffix: '+', label: 'Appointments Booked', icon: Heart },
-  { to: 50, suffix: '+', label: 'Cities Served', icon: MapPin },
-  { to: 4.8, decimals: 1, suffix: '/5', label: 'Average Rating', icon: Star },
 ]
 
 function SectionHeading({ eyebrow, title, subtitle, align = 'center', className = '' }) {
@@ -232,6 +143,36 @@ export default function HomePage() {
   const [openFaq, setOpenFaq] = useState(0)
   const { scrollY } = useScroll()
   const heroY = useTransform(scrollY, [0, 600], [0, 120])
+  const { isFavorite, toggle } = useFavorites()
+
+  // Everything below is live: it updates as stylists join and reviews come in
+  const { data, loading } = useLiveQuery(
+    async () => {
+      const [stylists, reviews, stats] = await Promise.all([
+        fetchStylists(),
+        supabase.from('public_reviews').select('*').gte('rating', 4).not('comment', 'is', null)
+          .order('created_at', { ascending: false }).limit(3).then(unwrap),
+        supabase.rpc('public_stats').then(unwrap),
+      ])
+      return { stylists, reviews: reviews || [], stats: stats || {} }
+    },
+    [],
+    { realtime: ['stylists', 'reviews', 'bookings'], initial: { stylists: [], reviews: [], stats: {} } },
+  )
+  const stylists = data?.stylists || []
+  const reviews = (data?.reviews || []).filter((r) => r.comment)
+  const featured = useMemo(
+    () => [...stylists].sort((a, b) => (b.rating * Math.log(2 + b.review_count)) - (a.rating * Math.log(2 + a.review_count))).slice(0, 4),
+    [stylists],
+  )
+  const cityCount = new Set(stylists.map((st) => st.city.trim().toLowerCase()).filter(Boolean)).size
+  const stats = [
+    { to: Number(data?.stats?.stylists) || 0, label: 'Approved Stylists', icon: Scissors },
+    { to: Number(data?.stats?.bookings) || 0, label: 'Appointments Completed', icon: Heart },
+    { to: cityCount, label: 'Cities', icon: MapPin },
+    { to: Number(data?.stats?.avg_rating) || 0, decimals: 1, suffix: '/5', label: 'Average Rating', icon: Star },
+  ].filter((st) => st.to > 0)
+  const happyClients = Number(data?.stats?.bookings) || 0
 
   return (
     <div className="min-h-screen overflow-x-clip">
@@ -256,7 +197,9 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-gold-500/40 bg-gold-500/10 text-gold-200 text-sm font-medium mb-8 backdrop-blur-md"
               >
                 <Sparkles className="w-4 h-4 text-gold-300" />
-                Over 10,000+ Verified Hairstylists
+                {stylists.length > 0
+                  ? `${stylists.length} approved ${stylists.length === 1 ? 'hairstylist' : 'hairstylists'} ready to book`
+                  : 'Premium hairstylist booking, made simple'}
               </motion.span>
 
               <h1 className="text-5xl md:text-6xl lg:text-7xl font-display font-semibold text-white mb-7 leading-[1.05]">
@@ -354,7 +297,7 @@ export default function HomePage() {
             <div className="max-w-xl">
               <span className="eyebrow mb-4">Handpicked talent</span>
               <h2 className="text-3xl md:text-5xl font-display font-semibold text-white mt-3 leading-[1.1]">Featured Stylists</h2>
-              <p className="text-lg text-neutral-300 mt-4">Top-rated professionals in your area</p>
+              <p className="text-lg text-neutral-300 mt-4">Top-rated professionals on GlamBook</p>
             </div>
             <Link to="/stylists" className="btn-outline hidden md:inline-flex group">
               View All Stylists
@@ -362,11 +305,20 @@ export default function HomePage() {
             </Link>
           </Reveal>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-            {featuredStylists.map((stylist, index) => (
-              <StylistCard key={stylist.id} stylist={stylist} index={index} />
-            ))}
-          </div>
+          {!loading && featured.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Our first stylists are joining soon"
+              description="Check back shortly, or join GlamBook as a stylist and be one of the first."
+              action={<Link to="/register" className="btn-primary">Join as a stylist</Link>}
+            />
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+              {featured.map((stylist, index) => (
+                <StylistCard key={stylist.id} stylist={stylist} index={index} isFavorite={isFavorite(stylist.id)} onToggleFavorite={toggle} />
+              ))}
+            </div>
+          )}
 
           <div className="text-center mt-10 md:hidden">
             <Link to="/stylists" className="btn-outline">
@@ -377,25 +329,26 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ───────────── Popular hairstyles ───────────── */}
+      {/* ───────────── Browse by style ───────────── */}
       <section className="section-alt">
         <div className="container-custom">
           <SectionHeading
-            eyebrow="Trending now"
-            title="Popular Hairstyles"
-            subtitle="Discover trending styles from our talented stylists."
+            eyebrow="Find your look"
+            title="Browse by Style"
+            subtitle="Pick a service and see the stylists who offer it."
           />
 
           <Stagger className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4" gap={0.08}>
-            {popularHairstyles.map((style, i) => (
-              <StaggerItem key={style.name} y={36} className={i % 2 === 1 ? 'lg:mt-8' : ''}>
+            {SERVICE_CATEGORIES.slice(0, 6).map((style, i) => (
+              <StaggerItem key={style.id} y={36} className={i % 2 === 1 ? 'lg:mt-8' : ''}>
                 <Link
                   to={`/stylists?service=${encodeURIComponent(style.name)}`}
-                  className="group zoom-frame block relative rounded-2xl aspect-[3/4] border border-gold-500/20 hover:border-gold-400/60 transition-colors duration-500 shadow-soft"
+                  className="group relative block overflow-hidden rounded-2xl aspect-[3/4] border border-gold-500/20 hover:border-gold-400/60 transition-colors duration-500 shadow-soft bg-gradient-to-br from-burgundy-800 via-burgundy-900 to-[#1B1016]"
                 >
-                  <img src={style.image} alt={style.name} loading="lazy" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0E080B] via-[#0E080B]/30 to-transparent" />
-                  <div className="absolute inset-0 bg-burgundy-700/0 group-hover:bg-burgundy-700/25 transition-colors duration-500" />
+                  <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-emerald-500/15 blur-2xl group-hover:bg-emerald-500/30 transition-colors duration-500" aria-hidden="true" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Scissors className="w-10 h-10 text-gold-300/60 group-hover:text-gold-300 group-hover:rotate-12 transition-all duration-500" />
+                  </div>
                   <div className="absolute bottom-0 left-0 right-0 p-4">
                     <h3 className="text-white font-display text-lg text-center">{style.name}</h3>
                     <div className="mx-auto mt-2 h-px w-6 bg-gold-400 group-hover:w-16 transition-all duration-500" />
@@ -442,50 +395,45 @@ export default function HomePage() {
               <div className="absolute -inset-8 rounded-full bg-burgundy-600/25 blur-3xl" aria-hidden="true" />
               <div className="relative grid grid-cols-2 gap-4">
                 <Parallax offset={24}>
-                  <div className="zoom-frame rounded-3xl border border-gold-500/30 shadow-soft-lg">
-                    <img
-                      src="https://images.pexels.com/photos/3993312/pexels-photo-3993312.jpeg?auto=compress&cs=tinysrgb&w=600"
-                      alt="Stylist at work"
-                      loading="lazy"
-                      className="w-full h-72 object-cover"
-                    />
+                  <div className="rounded-3xl border border-gold-500/30 shadow-soft-lg h-72 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-burgundy-700 via-burgundy-900 to-[#1B1016]">
+                    <Scissors className="w-12 h-12 text-gold-300" />
+                    <p className="font-display text-xl text-white text-center px-4">Approved professionals</p>
                   </div>
                 </Parallax>
                 <Parallax offset={-24} className="mt-12">
-                  <div className="zoom-frame rounded-3xl border border-gold-500/30 shadow-soft-lg">
-                    <img
-                      src="https://images.pexels.com/photos/1747539/pexels-photo-1747539.jpeg?auto=compress&cs=tinysrgb&w=600"
-                      alt="Barber styling"
-                      loading="lazy"
-                      className="w-full h-72 object-cover"
-                    />
+                  <div className="rounded-3xl border border-emerald-400/30 shadow-soft-lg h-72 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-emerald-800 via-emerald-950 to-[#0E080B]">
+                    <CreditCard className="w-12 h-12 text-emerald-200" />
+                    <p className="font-display text-xl text-white text-center px-4">Secure online payment</p>
                   </div>
                 </Parallax>
               </div>
-              <Float amplitude={10} className="absolute -bottom-8 -left-4 sm:-left-8">
-                <div className="glass rounded-2xl shadow-gold p-5 sm:p-6">
-                  <div className="flex items-center gap-4">
-                    <div className="text-4xl sm:text-5xl font-display font-semibold text-gradient">
-                      <Counter to={10} suffix="K+" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-white">Happy Clients</p>
-                      <p className="text-sm text-neutral-400">Across 50+ cities</p>
+              {happyClients > 0 && (
+                <Float amplitude={10} className="absolute -bottom-8 -left-4 sm:-left-8">
+                  <div className="glass rounded-2xl shadow-gold p-5 sm:p-6">
+                    <div className="flex items-center gap-4">
+                      <div className="text-4xl sm:text-5xl font-display font-semibold text-gradient">
+                        <Counter to={happyClients} />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-white">{happyClients === 1 ? 'Appointment' : 'Appointments'}</p>
+                        <p className="text-sm text-neutral-400">completed on GlamBook</p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Float>
+                </Float>
+              )}
             </Reveal>
           </div>
         </div>
       </section>
 
       {/* ───────────── Stats band ───────────── */}
+      {stats.length > 0 && (
       <section className="relative py-20 gradient-beauty noise overflow-hidden border-y border-gold-500/25">
         <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(700px_320px_at_85%_100%,rgba(16,185,129,0.22),transparent_70%),radial-gradient(500px_260px_at_8%_0%,rgba(16,185,129,0.12),transparent_70%)]" aria-hidden="true" />
         <div className="absolute inset-0 bg-dots opacity-30 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)] pointer-events-none" aria-hidden="true" />
         <div className="container-custom relative">
-          <Stagger className="grid grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-6" gap={0.12}>
+          <Stagger className="flex flex-wrap justify-center gap-x-16 gap-y-10" gap={0.12}>
             {stats.map((stat) => (
               <StaggerItem key={stat.label} className="text-center">
                 <div className="inline-flex p-3 rounded-full border border-emerald-400/50 bg-emerald-500/10 mb-4 animate-pulse-glow-emerald">
@@ -500,14 +448,16 @@ export default function HomePage() {
           </Stagger>
         </div>
       </section>
+      )}
 
       {/* ───────────── Reviews ───────────── */}
+      {reviews.length > 0 && (
       <section className="section-alt">
         <div className="container-custom">
           <SectionHeading
             eyebrow="Loved by clients"
             title="What Our Customers Say"
-            subtitle="Real experiences from real clients."
+            subtitle="Reviews from customers who completed a booking."
           />
           <div className="grid md:grid-cols-3 gap-6">
             {reviews.map((review, index) => (
@@ -516,6 +466,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ───────────── Become a stylist ───────────── */}
       <section className="section gradient-beauty noise overflow-hidden">
@@ -529,10 +480,10 @@ export default function HomePage() {
                 Join Our Community of <span className="text-gradient">Stylists</span>
               </h2>
               <p className="text-lg text-neutral-200/90 mb-8 leading-relaxed">
-                Grow your business, reach new clients, and manage your schedule with ease. Join thousands of stylists who trust GlamBook.
+                Grow your business, reach new clients, and manage your schedule with ease. Join GlamBook and start taking bookings today.
               </p>
               <ul className="space-y-4 mb-10">
-                {['Create your free profile', 'Showcase your portfolio', 'Accept bookings 24/7', 'Earn competitive rates'].map((benefit, i) => (
+                {['Create your free profile', 'Showcase your portfolio', 'Accept bookings 24/7', 'Get paid straight to your bank account'].map((benefit, i) => (
                   <motion.li
                     key={benefit}
                     initial={{ opacity: 0, x: -20 }}
@@ -556,14 +507,10 @@ export default function HomePage() {
 
             <Reveal x={30} y={0} className="hidden lg:block relative">
               <div className="absolute -inset-4 rounded-[2rem] border border-gold-500/30 rotate-3" aria-hidden="true" />
-              <div className="zoom-frame relative rounded-[2rem] border border-gold-500/40 shadow-soft-lg">
-                <img
-                  src="https://images.pexels.com/photos/1747539/pexels-photo-1747539.jpeg?auto=compress&cs=tinysrgb&w=800"
-                  alt="Professional stylist"
-                  loading="lazy"
-                  className="w-full h-[460px] object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-burgundy-950/70 via-transparent to-transparent" />
+              <div className="relative rounded-[2rem] border border-gold-500/40 shadow-soft-lg h-[460px] flex flex-col items-center justify-center gap-5 bg-gradient-to-br from-burgundy-700 via-burgundy-900 to-[#1B1016] overflow-hidden">
+                <div className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-emerald-500/20 blur-3xl" aria-hidden="true" />
+                <Scissors className="relative w-16 h-16 text-gold-300" />
+                <p className="relative font-display text-2xl text-white text-center px-8">Your chair, your schedule, your clients</p>
               </div>
             </Reveal>
           </div>
@@ -598,29 +545,6 @@ export default function HomePage() {
               </Link>
             </Reveal>
           </div>
-        </div>
-      </section>
-
-      {/* ───────────── Newsletter ───────────── */}
-      <section className="section-alt">
-        <div className="container-custom">
-          <Reveal scale={0.96} className="relative max-w-3xl mx-auto text-center rounded-[2rem] gradient-luxury noise overflow-hidden border border-gold-500/30 p-10 md:p-16 shadow-gold">
-            <div className="absolute -top-20 -left-20 w-64 h-64 rounded-full bg-gold-500/20 blur-3xl animate-drift pointer-events-none" aria-hidden="true" />
-            <div className="relative">
-              <span className="eyebrow mb-4">The GlamBook letter</span>
-              <h2 className="text-3xl md:text-5xl font-display font-semibold text-white mt-3 mb-4 leading-[1.1]">Stay in the Loop</h2>
-              <p className="text-lg text-neutral-200/90 mb-8">
-                Subscribe to get the latest tips, trends, and exclusive offers delivered to your inbox.
-              </p>
-              <form className="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto" onSubmit={(e) => e.preventDefault()}>
-                <input type="email" placeholder="Enter your email" className="input flex-1" aria-label="Email address" />
-                <button type="submit" className="btn-primary whitespace-nowrap">
-                  Subscribe Now
-                </button>
-              </form>
-              <p className="text-sm text-neutral-400 mt-5">No spam, ever. Unsubscribe anytime.</p>
-            </div>
-          </Reveal>
         </div>
       </section>
     </div>

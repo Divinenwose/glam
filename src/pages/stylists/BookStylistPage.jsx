@@ -1,16 +1,15 @@
-import { useState } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useParams, useNavigate, useLocation, useSearchParams, Navigate, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Calendar as CalendarIcon, Clock, MapPin, CreditCard, Check, ChevronLeft, ChevronRight, Lock, ShieldCheck, Landmark, Smartphone } from 'lucide-react'
-import { Button, Card, Badge } from '../../components/ui'
+import { Clock, CreditCard, Check, ChevronLeft, ChevronRight, Lock, ShieldCheck, Landmark, Smartphone, Users } from 'lucide-react'
+import { Button, Card, EmptyState, LoadingSpinner } from '../../components/ui'
 import { formatCurrency } from '../../utils/helpers'
-import { BOOKABLE_SERVICES, BOOKING_TIME_SLOTS, PLATFORM_FEE } from '../../constants/pricing'
 import { createPayment, toLocalISODate } from '../../lib/payments'
+import { fetchPlatformFee } from '../../lib/stylists'
+import { supabase } from '../../lib/supabase'
+import { useLiveQuery, unwrap } from '../../hooks/useLiveQuery'
 import { useAuth } from '../../context/AuthContext'
 import toast from 'react-hot-toast'
-
-const mockServices = BOOKABLE_SERVICES
-const timeSlots = BOOKING_TIME_SLOTS
 
 const steps = [
   { id: 1, title: 'Select Service' },
@@ -20,15 +19,27 @@ const steps = [
   { id: 5, title: 'Payment' },
 ]
 
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const toMin = (t) => { const [h, m] = String(t).split(':'); return Number(h) * 60 + Number(m) }
+const pad = (n) => String(n).padStart(2, '0')
+const fmt12 = (time) => {
+  const [hour, minute] = time.split(':')
+  const h = parseInt(hour, 10)
+  return `${h % 12 || 12}:${minute} ${h >= 12 ? 'PM' : 'AM'}`
+}
+const lagosMs = (date, time) => Date.parse(`${date}T${time}:00+01:00`)
+
 export default function BookStylistPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const { user, loading: authLoading } = useAuth()
   const [currentStep, setCurrentStep] = useState(1)
   const [loading, setLoading] = useState(false)
+  const [currentMonth, setCurrentMonth] = useState(new Date())
   const [booking, setBooking] = useState({
-    serviceId: null,
+    serviceId: searchParams.get('service') || null,
     serviceType: 'salon',
     date: null,
     time: null,
@@ -36,7 +47,78 @@ export default function BookStylistPage() {
     notes: '',
   })
 
-  const selectedService = mockServices.find(s => s.id === booking.serviceId)
+  // The stylist, their services and the platform fee (display only; the server recalculates)
+  const { data, loading: dataLoading } = useLiveQuery(
+    async () => {
+      const [stylist, services, fee] = await Promise.all([
+        supabase.from('public_stylists').select('*').eq('id', id).maybeSingle().then(unwrap),
+        supabase.from('services').select('*').eq('stylist_id', id).eq('is_active', true).order('price').then(unwrap),
+        fetchPlatformFee(),
+      ])
+      return { stylist, services: services || [], fee }
+    },
+    [id],
+    { realtime: ['services', 'stylists'] },
+  )
+
+  // Times already taken. Other customers' bookings are invisible to realtime, so refresh on a timer.
+  const horizon = useMemo(() => {
+    const from = new Date()
+    const to = new Date(); to.setDate(to.getDate() + 120)
+    return { from: toLocalISODate(from), to: toLocalISODate(to) }
+  }, [])
+  const { data: busy, refetch: refetchBusy } = useLiveQuery(
+    async () => unwrap(await supabase.rpc('get_stylist_busy', { p_stylist: id, p_from: horizon.from, p_to: horizon.to })),
+    [id, horizon.from],
+    { initial: [] },
+  )
+  useEffect(() => {
+    const t = setInterval(() => refetchBusy(), 30000)
+    return () => clearInterval(t)
+  }, [refetchBusy])
+  useEffect(() => { if (currentStep === 3) refetchBusy() }, [currentStep])
+
+  const stylist = data?.stylist
+  const services = data?.services || []
+  const platformFee = data?.fee ?? 1500
+  const selectedService = services.find((sv) => sv.id === booking.serviceId)
+
+  // Salon / home options depend on both the service and what the stylist offers
+  const allowedTypes = useMemo(() => {
+    if (!selectedService || !stylist) return []
+    const types = selectedService.service_type === 'both' ? ['salon', 'home'] : [selectedService.service_type]
+    return types.filter((t) => (t === 'home' ? stylist.offers_home_service : stylist.offers_salon_service))
+  }, [selectedService, stylist])
+
+  useEffect(() => {
+    if (allowedTypes.length && !allowedTypes.includes(booking.serviceType)) {
+      setBooking((b) => ({ ...b, serviceType: allowedTypes[0] }))
+    }
+  }, [allowedTypes])
+
+  const hoursFor = (date) => stylist?.working_hours?.[DAY_NAMES[date.getDay()]] || null
+
+  // Free 30-minute start times for the chosen date
+  const timeSlots = useMemo(() => {
+    if (!booking.date || !selectedService || !stylist) return []
+    const hours = hoursFor(booking.date)
+    if (!hours?.start || !hours?.end) return []
+    const dateStr = toLocalISODate(booking.date)
+    const dayBusy = (busy || []).filter((b) => b.booking_date === dateStr)
+    const out = []
+    for (let m = toMin(hours.start); m < toMin(hours.end); m += 30) {
+      const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+      if (lagosMs(dateStr, time) < Date.now() + 60 * 60 * 1000) continue
+      const clash = dayBusy.some((b) => m < toMin(b.booking_time) + b.duration_minutes && m + selectedService.duration_minutes > toMin(b.booking_time))
+      if (!clash) out.push(time)
+    }
+    return out
+  }, [booking.date, selectedService, stylist, busy])
+
+  // Drop a chosen time that has just been taken
+  useEffect(() => {
+    if (booking.time && !timeSlots.includes(booking.time)) setBooking((b) => ({ ...b, time: null }))
+  }, [timeSlots])
 
   const handleNext = () => {
     if (currentStep < 5) setCurrentStep(currentStep + 1)
@@ -46,10 +128,10 @@ export default function BookStylistPage() {
     if (currentStep > 1) setCurrentStep(currentStep - 1)
   }
 
-  const total = (selectedService?.price || 0) + PLATFORM_FEE
+  const total = Number(selectedService?.price || 0) + platformFee
 
   const canContinue =
-    (currentStep === 1 && !!booking.serviceId) ||
+    (currentStep === 1 && !!selectedService && allowedTypes.length > 0) ||
     (currentStep === 2 && !!booking.date) ||
     (currentStep === 3 && !!booking.time) ||
     (currentStep === 4 && (booking.serviceType !== 'home' || booking.address.trim().length > 0)) ||
@@ -59,7 +141,7 @@ export default function BookStylistPage() {
   const handlePay = async () => {
     if (!user) {
       toast('Please sign in to complete your booking.')
-      navigate('/login', { state: { from: location.pathname } })
+      navigate('/login', { state: { from: location } })
       return
     }
     if (!selectedService || !booking.date || !booking.time) {
@@ -69,7 +151,6 @@ export default function BookStylistPage() {
     setLoading(true)
     try {
       const payment = await createPayment({
-        stylistId: String(id),
         serviceId: selectedService.id,
         serviceType: booking.serviceType,
         date: toLocalISODate(booking.date),
@@ -85,32 +166,49 @@ export default function BookStylistPage() {
   }
 
   const getDaysInMonth = (year, month) => {
-    const date = new Date(year, month, 1)
     const days = []
     const firstDay = new Date(year, month, 1)
     const lastDay = new Date(year, month + 1, 0)
+    for (let i = 0; i < firstDay.getDay(); i++) days.push({ date: null, disabled: true })
 
-    // Add empty slots for days before first of month
-    for (let i = 0; i < firstDay.getDay(); i++) {
-      days.push({ date: null, disabled: true })
-    }
-
-    // Add actual days
     const today = new Date()
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const limit = new Date(startOfToday); limit.setDate(limit.getDate() + 120)
     for (let d = 1; d <= lastDay.getDate(); d++) {
       const date = new Date(year, month, d)
+      const hours = hoursFor(date)
       days.push({
         date,
-        disabled: date < today || date.getDay() === 0, // No Sundays in this example
+        disabled: date < startOfToday || date > limit || !hours?.start || !hours?.end, // closed days are greyed out
         isToday: date.toDateString() === today.toDateString(),
       })
     }
-
     return days
   }
 
-  const [currentMonth, setCurrentMonth] = useState(new Date())
   const days = getDaysInMonth(currentMonth.getFullYear(), currentMonth.getMonth())
+
+  // ----- guards -----
+  if (authLoading || dataLoading) {
+    return <div className="min-h-[60vh] flex items-center justify-center"><LoadingSpinner size="lg" /></div>
+  }
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
+  if (!stylist) {
+    return (
+      <div className="container-custom py-16">
+        <EmptyState icon={Users} title="Stylist not found" description="This stylist isn't available for booking right now."
+          action={<Link to="/stylists"><Button>Browse stylists</Button></Link>} />
+      </div>
+    )
+  }
+  if (stylist.user_id === user.id) {
+    return (
+      <div className="container-custom py-16">
+        <EmptyState icon={Users} title="You can't book yourself" description="Use a customer account to book appointments."
+          action={<Link to={`/stylists/${id}`}><Button>Back to profile</Button></Link>} />
+      </div>
+    )
+  }
 
   return (
     <div className="bg-neutral-950 pb-12">
@@ -128,9 +226,10 @@ export default function BookStylistPage() {
       </div>
 
       <div className="container-custom mt-6">
-        <h1 className="text-2xl font-display font-semibold text-white mb-6">
+        <h1 className="text-2xl font-display font-semibold text-white mb-1">
           Book an Appointment
         </h1>
+        <p className="text-neutral-400 mb-6">with {stylist.business_name}</p>
 
         {/* Steps */}
         <div className="flex items-center overflow-x-auto whitespace-nowrap scrollbar-hide gap-2 mb-6 pb-2">
@@ -176,7 +275,10 @@ export default function BookStylistPage() {
                       Select a Service
                     </h2>
                     <div className="space-y-3">
-                      {mockServices.map((service) => (
+                      {services.length === 0 && (
+                        <EmptyState icon={Clock} title="No services available" description="This stylist hasn't added any services yet." />
+                      )}
+                      {services.map((service) => (
                         <button
                           key={service.id}
                           onClick={() => setBooking({ ...booking, serviceId: service.id })}
@@ -191,46 +293,40 @@ export default function BookStylistPage() {
                               <p className="text-sm text-neutral-400">{service.duration_minutes} minutes</p>
                             </div>
                             <div className="text-right">
-                              <p className="font-bold text-gold-400">{formatCurrency(service.price)}</p>
+                              <p className="font-bold text-gold-400">{formatCurrency(Number(service.price))}</p>
                             </div>
                           </div>
                         </button>
                       ))}
                     </div>
 
-                    <div className="mt-6">
-                      <h3 className="font-medium text-white mb-3">Service Location</h3>
-                      <div className="flex gap-4">
-                        <label className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${booking.serviceType === 'salon'
-                            ? 'border-gold-500/50 bg-burgundy-900/20'
-                            : 'border-neutral-700'
-                          }`}>
-                          <input
-                            type="radio"
-                            name="serviceType"
-                            value="salon"
-                            checked={booking.serviceType === 'salon'}
-                            onChange={(e) => setBooking({ ...booking, serviceType: e.target.value })}
-                            className="sr-only"
-                          />
-                          <span className="font-medium text-white">Salon Visit</span>
-                        </label>
-                        <label className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${booking.serviceType === 'home'
-                            ? 'border-gold-500/50 bg-burgundy-900/20'
-                            : 'border-neutral-700'
-                          }`}>
-                          <input
-                            type="radio"
-                            name="serviceType"
-                            value="home"
-                            checked={booking.serviceType === 'home'}
-                            onChange={(e) => setBooking({ ...booking, serviceType: e.target.value })}
-                            className="sr-only"
-                          />
-                          <span className="font-medium text-white">Home Service</span>
-                        </label>
+                    {selectedService && (
+                      <div className="mt-6">
+                        <h3 className="font-medium text-white mb-3">Service Location</h3>
+                        {allowedTypes.length === 0 ? (
+                          <p className="text-sm text-neutral-400">This stylist isn't offering this service right now.</p>
+                        ) : (
+                          <div className="flex gap-4">
+                            {allowedTypes.map((type) => (
+                              <label key={type} className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all ${booking.serviceType === type
+                                  ? 'border-gold-500/50 bg-burgundy-900/20'
+                                  : 'border-neutral-700'
+                                }`}>
+                                <input
+                                  type="radio"
+                                  name="serviceType"
+                                  value={type}
+                                  checked={booking.serviceType === type}
+                                  onChange={(e) => setBooking({ ...booking, serviceType: e.target.value })}
+                                  className="sr-only"
+                                />
+                                <span className="font-medium text-white">{type === 'home' ? 'Home Service' : 'Salon Visit'}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
 
@@ -239,15 +335,16 @@ export default function BookStylistPage() {
                     <h2 className="text-lg font-semibold text-white mb-4">
                       Select a Date
                     </h2>
+                    <p className="text-sm text-neutral-400 mb-3">Greyed-out days are when {stylist.business_name} is closed.</p>
                     <div className="bg-neutral-800 rounded-xl p-4">
                       <div className="flex items-center justify-between mb-4">
-                        <button onClick={() => setCurrentMonth(new Date(currentMonth.setMonth(currentMonth.getMonth() - 1)))}>
+                        <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))}>
                           <ChevronLeft className="w-5 h-5" />
                         </button>
                         <h3 className="font-medium text-white">
                           {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
                         </h3>
-                        <button onClick={() => setCurrentMonth(new Date(currentMonth.setMonth(currentMonth.getMonth() + 1)))}>
+                        <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))}>
                           <ChevronRight className="w-5 h-5" />
                         </button>
                       </div>
@@ -290,26 +387,26 @@ export default function BookStylistPage() {
                     <h2 className="text-lg font-semibold text-white mb-4">
                       Select a Time
                     </h2>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                      {timeSlots.map((time) => (
-                        <button
-                          key={time}
-                          onClick={() => setBooking({ ...booking, time })}
-                          className={`p-3 rounded-xl text-sm font-medium transition-all ${booking.time === time
-                              ? 'bg-burgundy-600 text-white'
-                              : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
-                            }`}
-                        >
-                          {(() => {
-                            const [hour, minute] = time.split(':')
-                            const h = parseInt(hour)
-                            const period = h >= 12 ? 'PM' : 'AM'
-                            const displayHour = h % 12 || 12
-                            return `${displayHour}:${minute} ${period}`
-                          })()}
-                        </button>
-                      ))}
-                    </div>
+                    {timeSlots.length === 0 ? (
+                      <p className="text-neutral-400">
+                        No free times on this day. Please go back and pick another date.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                        {timeSlots.map((time) => (
+                          <button
+                            key={time}
+                            onClick={() => setBooking({ ...booking, time })}
+                            className={`p-3 rounded-xl text-sm font-medium transition-all ${booking.time === time
+                                ? 'bg-burgundy-600 text-white'
+                                : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'
+                              }`}
+                          >
+                            {fmt12(time)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -358,7 +455,7 @@ export default function BookStylistPage() {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-neutral-400">Time</span>
-                          <span className="font-medium text-white">{booking.time}</span>
+                          <span className="font-medium text-white">{booking.time && fmt12(booking.time)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-neutral-400">Duration</span>
@@ -405,11 +502,11 @@ export default function BookStylistPage() {
                       <div className="space-y-2">
                         <div className="flex justify-between">
                           <span className="text-neutral-400">Subtotal</span>
-                          <span className="text-white">{formatCurrency(selectedService?.price || 0)}</span>
+                          <span className="text-white">{formatCurrency(Number(selectedService?.price || 0))}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-neutral-400">Platform fee</span>
-                          <span className="text-white">{formatCurrency(PLATFORM_FEE)}</span>
+                          <span className="text-white">{formatCurrency(platformFee)}</span>
                         </div>
                         <div className="border-t border-neutral-700 pt-2 mt-2">
                           <div className="flex justify-between font-bold">
@@ -468,14 +565,14 @@ export default function BookStylistPage() {
                     {booking.time && (
                       <div>
                         <span className="text-sm text-neutral-400">Time</span>
-                        <p className="font-medium text-white">{booking.time}</p>
+                        <p className="font-medium text-white">{fmt12(booking.time)}</p>
                       </div>
                     )}
                     <div className="border-t border-neutral-700 pt-4">
                       <div className="flex justify-between">
                         <span className="text-neutral-400">Total</span>
                         <span className="text-xl font-bold text-gold-400">
-                          {formatCurrency(selectedService.price + PLATFORM_FEE)}
+                          {formatCurrency(total)}
                         </span>
                       </div>
                     </div>

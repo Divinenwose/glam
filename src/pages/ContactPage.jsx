@@ -1,29 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Mail, Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button, Card } from '../components/ui'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/AuthContext'
+import { useLiveQuery } from '../hooks/useLiveQuery'
+import { fetchContactSettings } from '../lib/stylists'
 import toast from 'react-hot-toast'
-
-const contactMethods = [
-  {
-    icon: Mail,
-    title: 'Email Us',
-    value: 'hello@glambook.com',
-    description: 'We typically respond within 24 hours',
-  },
-  {
-    icon: Phone,
-    title: 'Call Us',
-    value: '+1 (555) 123-4567',
-    description: 'Mon-Fri from 9am to 6pm EST',
-  },
-  {
-    icon: MapPin,
-    title: 'Visit Us',
-    value: '123 Beauty Lane, New York, NY 10001',
-    description: 'HQ Location',
-  },
-]
 
 const inquiryTypes = [
   { value: 'general', label: 'General Inquiry' },
@@ -34,6 +18,14 @@ const inquiryTypes = [
 ]
 
 export default function ContactPage() {
+  const { user, profile } = useAuth()
+  // Contact details are set by the admin (Settings). Empty ones are not shown.
+  const { data: contact } = useLiveQuery(fetchContactSettings, [], { realtime: ['platform_settings'], initial: {} })
+  const contactMethods = [
+    contact?.contact_email && { icon: Mail, title: 'Email Us', value: contact.contact_email, href: `mailto:${contact.contact_email}`, description: 'We typically respond within 24 hours' },
+    contact?.contact_phone && { icon: Phone, title: 'Call Us', value: contact.contact_phone, href: `tel:${contact.contact_phone.replace(/\s/g, '')}`, description: 'Phone support' },
+    contact?.contact_address && { icon: MapPin, title: 'Visit Us', value: contact.contact_address, description: 'Our office' },
+  ].filter(Boolean)
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -42,21 +34,28 @@ export default function ContactPage() {
     message: '',
   })
   const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (user) setFormData((f) => ({ ...f, name: f.name || profile?.full_name || '', email: f.email || user.email || '' }))
+  }, [user?.id, profile?.full_name])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    toast.success('Message sent successfully! We\'ll get back to you soon.')
-    setFormData({
-      name: '',
-      email: '',
-      subject: '',
-      inquiryType: 'general',
-      message: '',
+    const { error } = await supabase.from('support_tickets').insert({
+      user_id: user?.id ?? null,
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      inquiry_type: formData.inquiryType,
+      subject: formData.subject.trim(),
+      message: formData.message.trim(),
     })
     setLoading(false)
+    if (error) {
+      toast.error('Sorry, we could not send your message. Please try again.')
+      return
+    }
+    toast.success('Message sent! We\'ll get back to you soon.')
+    setFormData({ name: '', email: '', subject: '', inquiryType: 'general', message: '' })
   }
 
   return (
@@ -83,10 +82,11 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* Contact Methods */}
+      {/* Contact Methods (only the ones the admin has filled in) */}
+      {contactMethods.length > 0 && (
       <section className="py-12 bg-neutral-900 border-b border-neutral-800">
         <div className="container-custom">
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className={`grid gap-6 ${contactMethods.length === 1 ? 'max-w-md mx-auto' : contactMethods.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3'}`}>
             {contactMethods.map((method, index) => (
               <motion.div
                 key={method.title}
@@ -101,8 +101,8 @@ export default function ContactPage() {
                   <h3 className="font-semibold text-white mb-1">
                     {method.title}
                   </h3>
-                  <p className="text-burgundy-400 font-medium mb-2">
-                    {method.value}
+                  <p className="text-gold-300 font-medium mb-2 break-words">
+                    {method.href ? <a href={method.href} className="hover:underline">{method.value}</a> : method.value}
                   </p>
                   <p className="text-sm text-neutral-500">
                     {method.description}
@@ -113,6 +113,7 @@ export default function ContactPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Contact Form */}
       <section className="section">
@@ -225,20 +226,13 @@ export default function ContactPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <Clock className="w-5 h-5 text-gold-500 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-white">Phone Support Hours</p>
-                      <p className="text-sm text-neutral-400">
-                        Monday - Friday: 9:00 AM - 6:00 PM EST
-                      </p>
-                    </div>
-                  </div>
                 </div>
 
-                <Button variant="outline" className="w-full">
-                  Visit Help Center
-                </Button>
+                <Link to="/faq">
+                  <Button variant="outline" className="w-full">
+                    Visit Help Center
+                  </Button>
+                </Link>
               </Card>
             </motion.div>
           </div>

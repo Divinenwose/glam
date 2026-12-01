@@ -6,6 +6,8 @@ import {
   Bell, Heart, Calendar, MessageSquare, LayoutDashboard, ArrowRight,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { supabase } from '../../lib/supabase'
 
 const navigation = [
   { name: 'Home', href: '/' },
@@ -21,6 +23,19 @@ export default function Navbar() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const { user, profile, role, signOut } = useAuth()
+  const { data: unread } = useLiveQuery(
+    async () => {
+      const { count, error } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('is_read', false)
+      if (error) throw error
+      return count || 0
+    },
+    [user?.id],
+    { enabled: !!user?.id, initial: 0, realtime: user?.id ? [{ table: 'notifications', filter: `user_id=eq.${user.id}` }] : [] },
+  )
   const location = useLocation()
   const profileRef = useRef(null)
 
@@ -62,8 +77,8 @@ export default function Navbar() {
 
   const menuItems = [
     { to: dashboardHref, icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/bookings', icon: Calendar, label: 'Bookings' },
-    { to: '/favorites', icon: Heart, label: 'Favorites' },
+    { to: role === 'stylist' ? '/stylist/bookings' : role === 'admin' ? '/admin/bookings' : '/bookings', icon: Calendar, label: 'Bookings' },
+    ...(role === 'customer' ? [{ to: '/favorites', icon: Heart, label: 'Favorites' }] : []),
     { to: '/messages', icon: MessageSquare, label: 'Messages' },
     { to: '/settings', icon: Settings, label: 'Settings' },
   ]
@@ -127,7 +142,11 @@ export default function Navbar() {
                   aria-label="Notifications"
                 >
                   <Bell className="w-5 h-5" />
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-emerald-400 rounded-full ring-2 ring-[#0E080B]" />
+                  {unread > 0 && (
+                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-semibold bg-emerald-400 text-[#0E080B] rounded-full ring-2 ring-[#0E080B]">
+                      {unread > 9 ? '9+' : unread}
+                    </span>
+                  )}
                 </Link>
 
                 <div className="relative" ref={profileRef}>

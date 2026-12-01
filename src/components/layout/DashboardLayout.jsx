@@ -3,10 +3,12 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Calendar, MessageSquare, Heart, Settings,
-  User, Bell, Menu, X, ChevronLeft, LogOut, HelpCircle
+  User, Bell, Menu, X, ChevronLeft, LogOut, HelpCircle, Wallet, Star
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { LoadingSpinner } from '../ui'
+import { supabase } from '../../lib/supabase'
+import { useLiveQuery } from '../../hooks/useLiveQuery'
 
 const sidebarLinks = {
   customer: [
@@ -14,6 +16,8 @@ const sidebarLinks = {
     { name: 'Bookings', href: '/bookings', icon: Calendar },
     { name: 'Messages', href: '/messages', icon: MessageSquare },
     { name: 'Favorites', href: '/favorites', icon: Heart },
+    { name: 'Payments', href: '/wallet', icon: Wallet },
+    { name: 'Reviews', href: '/reviews', icon: Star },
     { name: 'Profile', href: '/profile', icon: User },
     { name: 'Settings', href: '/settings', icon: Settings },
   ],
@@ -49,6 +53,21 @@ export default function DashboardLayout() {
   const navigate = useNavigate()
 
   const links = sidebarLinks[role] || sidebarLinks.customer
+
+  // Live count of unread notifications (updates the moment a new one arrives)
+  const { data: unread } = useLiveQuery(
+    async () => {
+      const { count, error } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('is_read', false)
+      if (error) throw error
+      return count || 0
+    },
+    [user?.id],
+    { enabled: !!user?.id, initial: 0, realtime: user?.id ? [{ table: 'notifications', filter: `user_id=eq.${user.id}` }] : [] },
+  )
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -172,7 +191,11 @@ export default function DashboardLayout() {
                 className="relative p-2 rounded-lg text-neutral-400 hover:bg-neutral-800"
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-burgundy-600 rounded-full"></span>
+                {unread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-burgundy-600 text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                )}
               </Link>
               <Link
                 to={role === 'stylist' ? '/stylist/profile' : role === 'admin' ? '/admin/settings' : '/profile'}

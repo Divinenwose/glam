@@ -3,7 +3,7 @@
 // Re-checks the transaction with Paystack and returns the result.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders, json } from '../_shared/cors.ts'
-import { finalizeTransaction } from '../_shared/paystack.ts'
+import { ensureBooking, finalizeTransaction } from '../_shared/paystack.ts'
 
 const REF_RE = /^[A-Za-z0-9_-]{6,64}$/
 
@@ -45,10 +45,30 @@ Deno.serve(async (req) => {
   }
   if (result.state === 'not_found') return json(req, { error: 'Payment not found.' }, 404)
 
+  // Paid -> make sure the booking exists (if the slot was taken meanwhile, the customer is refunded)
+  if (result.state === 'completed') {
+    const outcome = await ensureBooking(admin, secret, reference)
+    if (outcome.state === 'error') {
+      console.error('paystack-verify: booking', outcome.message)
+      return json(req, { error: 'Payment received, but the booking could not be saved yet. Please refresh in a moment.' }, 500)
+    }
+    if (outcome.state === 'slot_taken') {
+      return json(req, {
+        state: 'failed',
+        reason: 'slot_taken',
+        refunded: outcome.refunded,
+        reference,
+      })
+    }
+  }
+
+  const { data: fresh } = await admin.from('payments').select('booking_id').eq('reference', reference).maybeSingle()
   const p = result.payment as Record<string, any>
   const booking = p.metadata?.booking ?? {}
   return json(req, {
     state: result.state, // completed | failed | pending
+    booking_id: fresh?.booking_id ?? null,
+    reason: result.state === 'failed' ? result.reason : undefined,
     reference,
     amount: p.amount,
     currency: p.currency,
@@ -56,6 +76,7 @@ Deno.serve(async (req) => {
     channel: p.gateway_channel ?? null,
     booking: {
       service_name: booking.service_name,
+      stylist_name: booking.stylist_name,
       date: booking.date,
       time: booking.time,
       service_type: booking.service_type,

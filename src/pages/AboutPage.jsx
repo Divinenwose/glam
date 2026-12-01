@@ -1,27 +1,8 @@
 import { motion } from 'framer-motion'
 import { Users, Heart, Shield, Award, Target, Eye } from 'lucide-react'
 import { Link } from 'react-router-dom'
-
-const teamMembers = [
-  {
-    name: 'Sarah Mitchell',
-    role: 'CEO & Co-Founder',
-    image: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=400',
-    bio: 'Former beauty industry executive with 15+ years of experience.',
-  },
-  {
-    name: 'Marcus Chen',
-    role: 'CTO & Co-Founder',
-    image: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=400',
-    bio: 'Tech entrepreneur passionate about building scalable platforms.',
-  },
-  {
-    name: 'Aisha Williams',
-    role: 'Head of Stylist Relations',
-    image: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=400',
-    bio: 'Former salon owner and hairstylist with deep industry connections.',
-  },
-]
+import { supabase } from '../lib/supabase'
+import { useLiveQuery, unwrap } from '../hooks/useLiveQuery'
 
 const values = [
   {
@@ -32,7 +13,7 @@ const values = [
   {
     icon: Shield,
     title: 'Trust & Safety',
-    description: 'Every stylist is verified, every transaction is secure, and every booking is protected by our guarantee.',
+    description: 'Every stylist is approved by our team, every payment is processed securely, and stylist cancellations are refunded automatically.',
   },
   {
     icon: Users,
@@ -46,14 +27,19 @@ const values = [
   },
 ]
 
-const stats = [
-  { value: '10K+', label: 'Verified Stylists' },
-  { value: '50+', label: 'Cities Covered' },
-  { value: '100K+', label: 'Happy Clients' },
-  { value: '4.8', label: 'Average Rating' },
-]
-
 export default function AboutPage() {
+  // Real numbers only. A figure that is still zero is simply not shown.
+  const { data: counts } = useLiveQuery(
+    async () => unwrap(await supabase.rpc('public_stats')),
+    [],
+    { realtime: ['stylists', 'reviews', 'bookings'], initial: {} },
+  )
+  const stats = [
+    { value: Number(counts?.stylists) || 0, label: 'Approved Stylists' },
+    { value: Number(counts?.bookings) || 0, label: 'Appointments Completed' },
+    { value: Number(counts?.reviews) || 0, label: 'Customer Reviews' },
+    { value: Number(counts?.avg_rating) || 0, label: 'Average Rating' },
+  ].filter((st) => st.value > 0)
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -98,7 +84,7 @@ export default function AboutPage() {
                 We believe that talented hairstylists deserve a platform where they can showcase their skills, grow their business, and connect with clients who appreciate their craft.
               </p>
               <p className="text-neutral-400">
-                At the same time, clients deserve access to verified, skilled professionals who can bring their hair visions to life. We make this connection seamless, safe, and satisfying for everyone.
+                At the same time, clients deserve access to approved, skilled professionals who can bring their hair visions to life. We make this connection seamless, safe, and satisfying for everyone.
               </p>
             </motion.div>
 
@@ -126,9 +112,10 @@ export default function AboutPage() {
       </section>
 
       {/* Stats */}
+      {stats.length > 0 && (
       <section className="py-16 gradient-beauty noise relative overflow-hidden border-y border-gold-500/25">
         <div className="container-custom">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="flex flex-wrap justify-center gap-x-16 gap-y-8 text-center">
             {stats.map((stat, index) => (
               <motion.div
                 key={stat.label}
@@ -145,6 +132,7 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Values */}
       <section className="section">
@@ -187,56 +175,6 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-
-      {/* Team */}
-      <section className="section-alt">
-        <div className="container-custom">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <h2 className="text-3xl md:text-4xl font-display font-bold text-white mb-4">
-              Meet Our Team
-            </h2>
-            <p className="text-lg text-neutral-400 max-w-2xl mx-auto">
-              The passionate people behind GlamBook.
-            </p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-            {teamMembers.map((member, index) => (
-              <motion.div
-                key={member.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="bg-neutral-800 rounded-2xl overflow-hidden"
-              >
-                <img
-                  src={member.image}
-                  alt={member.name}
-                  className="w-full h-64 object-cover"
-                />
-                <div className="p-6 text-center">
-                  <h3 className="text-lg font-semibold text-white">
-                    {member.name}
-                  </h3>
-                  <p className="text-burgundy-400 text-sm mb-2">
-                    {member.role}
-                  </p>
-                  <p className="text-neutral-400 text-sm">
-                    {member.bio}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* CTA */}
       <section className="section">
         <div className="container-custom text-center">

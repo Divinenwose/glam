@@ -1,100 +1,76 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Search, MoreVertical, Check, X, AlertTriangle, User } from 'lucide-react'
-import { Card, Badge, Avatar, Button } from '../../../components/ui'
+import { Search, Users } from 'lucide-react'
+import { Card, Avatar, EmptyState } from '../../../components/ui'
+import { useLiveQuery } from '../../../hooks/useLiveQuery'
+import { formatCurrency } from '../../../utils/helpers'
+import { PageHeader, Th, LoadingBlock, ErrorBlock, select, fmtStamp } from './adminShared'
 
-const mockCustomers = [
-  { id: 1, name: 'Aisha M.', email: 'aisha@example.com', bookings: 12, spend: 1200, status: 'active', joined: '2024-01-15' },
-  { id: 2, name: 'Patricia L.', email: 'patricia@example.com', bookings: 8, spend: 850, status: 'active', joined: '2024-01-10' },
-  { id: 3, name: 'Tanya W.', email: 'tanya@example.com', bookings: 5, spend: 500, status: 'inactive', joined: '2023-12-20' },
-  { id: 4, name: 'Sarah K.', email: 'sarah@example.com', bookings: 25, spend: 2500, status: 'active', joined: '2023-11-05' },
-]
+async function load() {
+  const [customers, bookings] = await Promise.all([
+    select('profiles', 'id, full_name, email, phone, avatar_url, created_at', (q) => q.eq('role', 'customer').order('created_at', { ascending: false })),
+    select('bookings', 'customer_id, amount, platform_fee, status'),
+  ])
+  const stats = {}
+  bookings.forEach((b) => {
+    const s = (stats[b.customer_id] ||= { count: 0, spent: 0 })
+    s.count += 1
+    if (['pending', 'confirmed', 'in_progress', 'completed'].includes(b.status)) s.spent += Number(b.amount) + Number(b.platform_fee)
+  })
+  return customers.map((c) => ({ ...c, bookings: stats[c.id]?.count || 0, spent: stats[c.id]?.spent || 0 }))
+}
 
 export default function AdminCustomersPage() {
-  const [customers] = useState(mockCustomers)
   const [search, setSearch] = useState('')
+  const { data, loading, error, refetch } = useLiveQuery(load, [], { realtime: ['profiles', 'bookings'] })
 
-  const filteredCustomers = customers.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.email.toLowerCase().includes(search.toLowerCase())
-  )
+  if (loading && !data) return <LoadingBlock />
+  if (error && !data) return <ErrorBlock error={error} onRetry={refetch} />
+
+  const q = search.trim().toLowerCase()
+  const rows = data.filter((c) => !q || [c.full_name, c.email, c.phone].some((v) => v?.toLowerCase().includes(q)))
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-2xl font-display font-bold text-white mb-2">
-          Customer Management
-        </h1>
-        <p className="text-neutral-400">
-          View and manage all customer accounts.
-        </p>
-      </motion.div>
+      <PageHeader title="Customers" subtitle={`${data.length} registered customer${data.length === 1 ? '' : 's'}.`} />
 
-      {/* Search */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-          <input
-            type="text"
-            placeholder="Search customers..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input pl-10"
-          />
-        </div>
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+        <input className="input pl-10" placeholder="Search by name, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
-      {/* Customers Table */}
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-neutral-800">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-400 uppercase">Customer</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-400 uppercase">Bookings</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-400 uppercase">Total Spend</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-400 uppercase">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-neutral-400 uppercase">Joined</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-neutral-400 uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-700">
-              {filteredCustomers.map((customer) => (
-                <tr key={customer.id} className="hover:bg-neutral-800">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={customer.name} size="sm" />
-                      <div>
-                        <p className="font-medium text-white">{customer.name}</p>
-                        <p className="text-sm text-neutral-400">{customer.email}</p>
+        {rows.length === 0 ? (
+          <EmptyState icon={Users} title={data.length ? 'No customers match your search' : 'No customers yet'} description={data.length ? undefined : 'Customers appear here after they sign up.'} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-neutral-800">
+                <tr><Th>Customer</Th><Th>Phone</Th><Th>Bookings</Th><Th>Total spent</Th><Th>Joined</Th></tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-700">
+                {rows.map((c, i) => (
+                  <motion.tr key={c.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 10) * 0.02 }} className="hover:bg-neutral-800">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar src={c.avatar_url} alt={c.full_name} size="sm" />
+                        <div>
+                          <p className="font-medium text-white">{c.full_name || 'Unnamed'}</p>
+                          <p className="text-sm text-neutral-400">{c.email}</p>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-white">{customer.bookings}</td>
-                  <td className="px-6 py-4 text-white">${customer.spend.toLocaleString()}</td>
-                  <td className="px-6 py-4">
-                    <Badge variant={customer.status === 'active' ? 'success' : 'secondary'}>
-                      {customer.status}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 text-neutral-400">
-                    {new Date(customer.joined).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <Button variant="ghost" size="icon">
-                      <MoreVertical className="w-4 h-4" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                    <td className="px-6 py-4 text-neutral-300">{c.phone || '—'}</td>
+                    <td className="px-6 py-4 text-white">{c.bookings}</td>
+                    <td className="px-6 py-4 text-white">{formatCurrency(c.spent)}</td>
+                    <td className="px-6 py-4 text-neutral-400">{fmtStamp(c.created_at)}</td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </div>
   )
 }
-

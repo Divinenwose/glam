@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 
 const AuthContext = createContext()
@@ -8,28 +8,32 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user.id)
-      }
-      setLoading(false)
-    })
+  const loadedFor = useRef(null)
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        await fetchProfile(session.user.id)
-      } else {
+  useEffect(() => {
+    // onAuthStateChange also reports the initial session. Never await Supabase calls inside
+    // the callback itself (it can deadlock the auth lock), so the profile load is deferred.
+    // `loading` stays true until the profile is known, so role-based redirects never see a
+    // half-loaded account (an admin would otherwise be bounced as a "customer").
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user ?? null
+      setUser(next)
+      if (!next) {
+        loadedFor.current = null
         setProfile(null)
+        setLoading(false)
+        return
       }
-      setLoading(false)
+      if (loadedFor.current === next.id) { setLoading(false); return }
+      setLoading(true)
+      setTimeout(async () => {
+        await fetchProfile(next.id)
+        setLoading(false)
+      }, 0)
     })
 
     return () => subscription.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const fetchProfile = async (userId) => {
@@ -42,6 +46,7 @@ export function AuthProvider({ children }) {
 
       if (!error && data) {
         setProfile(data)
+        loadedFor.current = userId
       }
     } catch (err) {
       console.error('Error fetching profile:', err)

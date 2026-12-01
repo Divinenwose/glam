@@ -49,7 +49,7 @@ export default function PaymentCallbackPage() {
         if (cancelled) return
         setResult(data)
         if (data.state === 'completed') return setPhase('completed')
-        if (data.state === 'failed') return setPhase('failed')
+        if (data.state === 'failed') return setPhase(data.reason === 'slot_taken' ? 'slot_taken' : 'failed')
         // still pending: keep checking for a short while
         polls.current += 1
         if (polls.current >= MAX_POLLS) return setPhase('pending')
@@ -66,7 +66,7 @@ export default function PaymentCallbackPage() {
       cancelled = true
       clearTimeout(timer.current)
     }
-  }, [reference, user, authLoading])
+  }, [reference, user?.id, authLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const when = formatBookingDate(result?.booking?.date, result?.booking?.time)
 
@@ -81,7 +81,15 @@ export default function PaymentCallbackPage() {
       icon: <CheckCircle2 className="w-10 h-10 text-emerald-300" />,
       ring: 'border-emerald-400/50 bg-emerald-500/15',
       title: 'Payment successful',
-      text: 'Thank you! Your payment has been received and your appointment is reserved.',
+      text: 'Thank you! Your payment has been received. Your stylist will confirm your appointment shortly and you will be notified.',
+    },
+    slot_taken: {
+      icon: <XCircle className="w-10 h-10 text-gold-300" />,
+      ring: 'border-gold-500/40 bg-gold-500/10',
+      title: 'Someone just booked that time',
+      text: result?.refunded
+        ? 'Your payment went through just after another customer took that time slot, so you have been refunded automatically. Banks can take 5-10 working days to show it. Please pick another time.'
+        : 'Your payment went through just after another customer took that time slot. We will refund you in full. If you do not see it within a few days, please contact support with your reference.',
     },
     failed: {
       icon: <XCircle className="w-10 h-10 text-red-400" />,
@@ -138,6 +146,9 @@ export default function PaymentCallbackPage() {
               {result.booking?.service_name && (
                 <Row label="Service" value={result.booking.service_name} />
               )}
+              {result.booking?.stylist_name && (
+                <Row label="Stylist" value={result.booking.stylist_name} />
+              )}
               {when && (
                 <Row label="Appointment" value={when} icon={<CalendarDays className="w-4 h-4 text-gold-400" />} />
               )}
@@ -149,14 +160,14 @@ export default function PaymentCallbackPage() {
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
             {phase === 'completed' && (
               <>
-                <Link to="/bookings" className="btn-primary group">
+                <Link to={result?.booking_id ? `/bookings/${result.booking_id}` : '/bookings'} className="btn-primary group">
                   View my bookings
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </Link>
                 <Link to="/stylists" className="btn-outline">Book another</Link>
               </>
             )}
-            {(phase === 'failed' || phase === 'pending' || phase === 'error') && (
+            {(phase === 'failed' || phase === 'slot_taken' || phase === 'pending' || phase === 'error') && (
               <>
                 <Link to="/stylists" className="btn-primary">Back to stylists</Link>
                 <Link to="/contact" className="btn-outline">Contact support</Link>
