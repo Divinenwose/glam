@@ -7,9 +7,10 @@ import { formatCurrency } from '../../../utils/helpers'
 import { SERVICE_CATEGORIES } from '../../../constants'
 import { supabase } from '../../../lib/supabase'
 import { useLiveQuery, unwrap } from '../../../hooks/useLiveQuery'
+import { fetchHairstyles, groupByCategory, categoryName } from '../../../lib/hairstyles'
 import { useMyStylist, PageLoading, NoStylistProfile } from './stylistShared'
 
-const EMPTY_FORM = { name: '', category: SERVICE_CATEGORIES[0].name, description: '', price: '', duration_minutes: '60', service_type: 'both', is_active: true }
+const EMPTY_FORM = { style_id: '', name: '', category: SERVICE_CATEGORIES[0].name, description: '', price: '', duration_minutes: '60', service_type: 'both', is_active: true }
 
 const TYPE_OPTIONS = [
   { value: 'both', label: 'Home visit & salon' },
@@ -24,6 +25,7 @@ export default function StylistServicesPage() {
     [stylist?.id],
     { enabled: !!stylist, realtime: [{ table: 'services', filter: `stylist_id=eq.${stylist?.id}` }], initial: [] },
   )
+  const { data: styles } = useLiveQuery(fetchHairstyles, [], { initial: [] })
   const [editing, setEditing] = useState(null) // null | 'new' | service
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
@@ -36,7 +38,7 @@ export default function StylistServicesPage() {
   const openNew = () => { setForm(EMPTY_FORM); setErrors({}); setEditing('new') }
   const openEdit = (s) => {
     setForm({
-      name: s.name, category: s.category, description: s.description || '', price: String(Number(s.price)),
+      style_id: s.style_id || '', name: s.name, category: s.category, description: s.description || '', price: String(Number(s.price)),
       duration_minutes: String(s.duration_minutes), service_type: s.service_type, is_active: s.is_active,
     })
     setErrors({})
@@ -62,6 +64,7 @@ export default function StylistServicesPage() {
     if (!validate()) return
     setSaving(true)
     const payload = {
+      style_id: form.style_id || null,
       name: form.name.trim().slice(0, 100),
       category: form.category,
       description: form.description.trim() || null,
@@ -94,6 +97,20 @@ export default function StylistServicesPage() {
   }
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  // Choosing a catalogue style fills in the category (and the name if it is still empty / was the previous style's name)
+  const pickStyle = (e) => {
+    const chosen = (styles || []).find((x) => x.id === e.target.value)
+    setForm((f) => {
+      const prev = (styles || []).find((x) => x.id === f.style_id)
+      const nameFollows = !f.name.trim() || (prev && f.name.trim() === prev.name)
+      return {
+        ...f,
+        style_id: e.target.value,
+        ...(chosen ? { category: categoryName(chosen.category), ...(nameFollows ? { name: chosen.name } : {}) } : {}),
+      }
+    })
+  }
+  const styleGroups = groupByCategory(styles || [])
 
   return (
     <div className="space-y-6">
@@ -148,6 +165,18 @@ export default function StylistServicesPage() {
 
       <Modal isOpen={!!editing} onClose={() => !saving && setEditing(null)} title={editing === 'new' ? 'Add a service' : 'Edit service'} size="lg">
         <form onSubmit={save} className="space-y-4">
+          <div>
+            <label className="label">Hairstyle from the catalogue</label>
+            <select value={form.style_id} onChange={pickStyle} className="input w-full">
+              <option value="">Not in the list / other</option>
+              {styleGroups.map((g) => (
+                <optgroup key={g.id} label={g.name}>
+                  {g.styles.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <p className="text-xs text-neutral-500 mt-1">Customers searching for this style will find you.</p>
+          </div>
           <Input label="Service name" value={form.name} onChange={set('name')} error={errors.name} maxLength={100} placeholder="e.g. Knotless braids (medium)" />
           <Select
             label="Category"

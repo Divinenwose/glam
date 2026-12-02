@@ -1,20 +1,13 @@
+// Categories from the Lagos hairstyle catalogue
 export const SERVICE_CATEGORIES = [
   { id: 'braids', name: 'Braids', icon: 'Sparkles' },
-  { id: 'cornrows', name: 'Cornrows', icon: 'Grid3x3' },
-  { id: 'twists', name: 'Twists', icon: 'RefreshCw' },
-  { id: 'locs', name: 'Locs', icon: 'Infinity' },
   { id: 'wigs', name: 'Wigs', icon: 'Crown' },
-  { id: 'hair-coloring', name: 'Hair Coloring', icon: 'Palette' },
-  { id: 'hair-relaxing', name: 'Hair Relaxing', icon: 'Wind' },
+  { id: 'weaves', name: 'Weaves', icon: 'Layers' },
   { id: 'natural-hair', name: 'Natural Hair', icon: 'Leaf' },
-  { id: 'hair-treatment', name: 'Hair Treatment', icon: 'Heart' },
-  { id: 'kids-hair', name: 'Kids Hair', icon: 'Baby' },
-  { id: 'mens-haircuts', name: "Men's Haircuts", icon: 'Scissors' },
-  { id: 'womens-haircuts', name: "Women's Haircuts", icon: 'Scissors' },
-  { id: 'hair-extensions', name: 'Hair Extensions', icon: 'Layers' },
-  { id: 'bridal-hair', name: 'Bridal Hair', icon: 'Gem' },
-  { id: 'hair-wash', name: 'Hair Wash', icon: 'Droplets' },
-  { id: 'hair-styling', name: 'Hair Styling', icon: 'Wand2' },
+  { id: 'cornrows', name: 'Cornrows', icon: 'Grid3x3' },
+  { id: 'bridal-hair', name: 'Bridal & Occasion Hair', icon: 'Gem' },
+  { id: 'locs', name: 'Locs', icon: 'Infinity' },
+  { id: 'mens-hairstyles', name: "Men's Hairstyles", icon: 'Scissors' },
 ]
 
 export const SERVICE_TYPES = [
