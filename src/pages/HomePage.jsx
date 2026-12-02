@@ -6,6 +6,7 @@ import {
   ChevronRight, ChevronDown, ArrowRight, Scissors, Users, MapPin, Heart,
 } from 'lucide-react'
 import SearchBar from '../components/ui/SearchBar'
+import FeaturedStyles from '../components/home/FeaturedStyles'
 import { StylistCard } from '../components/ui/StylistCard'
 import { ReviewCard } from '../components/ui/ReviewCard'
 import { EmptyState } from '../components/ui'
@@ -330,36 +331,7 @@ export default function HomePage() {
       </section>
 
       {/* ───────────── Browse by style ───────────── */}
-      <section className="section-alt">
-        <div className="container-custom">
-          <SectionHeading
-            eyebrow="Find your look"
-            title="Browse by Style"
-            subtitle="Pick a service and see the stylists who offer it."
-          />
-
-          <Stagger className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4" gap={0.08}>
-            {SERVICE_CATEGORIES.slice(0, 6).map((style, i) => (
-              <StaggerItem key={style.id} y={36} className={i % 2 === 1 ? 'lg:mt-8' : ''}>
-                <Link
-                  to={`/stylists?service=${encodeURIComponent(style.name)}`}
-                  className="group relative block overflow-hidden rounded-2xl aspect-[3/4] border border-gold-500/20 hover:border-gold-400/60 transition-colors duration-500 shadow-soft bg-gradient-to-br from-burgundy-800 via-burgundy-900 to-[#1B1016]"
-                >
-                  <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-emerald-500/15 blur-2xl group-hover:bg-emerald-500/30 transition-colors duration-500" aria-hidden="true" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Scissors className="w-10 h-10 text-gold-300/60 group-hover:text-gold-300 group-hover:rotate-12 transition-all duration-500" />
-                  </div>
-                  <div className="absolute bottom-0 left-0 right-0 p-4">
-                    <h3 className="text-white font-display text-lg text-center">{style.name}</h3>
-                    <div className="mx-auto mt-2 h-px w-6 bg-gold-400 group-hover:w-16 transition-all duration-500" />
-                  </div>
-                </Link>
-              </StaggerItem>
-            ))}
-          </Stagger>
-          <div className="hidden lg:block h-8" aria-hidden="true" />
-        </div>
-      </section>
+      <FeaturedStyles SectionHeading={SectionHeading} />
 
       {/* ───────────── Why choose us ───────────── */}
       <section className="section">

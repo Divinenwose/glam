@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 
 const navigation = [
   { name: 'Home', href: '/' },
+  { name: 'Styles', href: '/styles' },
   { name: 'Find Stylists', href: '/stylists' },
   { name: 'Become a Stylist', href: '/become-stylist' },
   { name: 'About', href: '/about' },

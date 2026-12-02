@@ -2,6 +2,7 @@ export { default as Modal, Input, Textarea, Select, Checkbox, Button, Badge, Car
 export { default as SearchBar } from './SearchBar'
 export { StylistCard, StylistHorizontalCard } from './StylistCard'
 export { ServiceCard } from './ServiceCard'
+export { StyleCard } from './StyleCard'
 export { ReviewCard } from './ReviewCard'
 export { BookingCard } from './BookingCard'
 export { StatsCard, DashboardChartCard } from './StatsCard'

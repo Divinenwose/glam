@@ -8,6 +8,7 @@ import { Button, EmptyState } from '../../components/ui'
 import { useLiveQuery, unwrap } from '../../hooks/useLiveQuery'
 import { supabase } from '../../lib/supabase'
 import { fetchStylists } from '../../lib/stylists'
+import { fetchHairstyles, groupByCategory } from '../../lib/hairstyles'
 import { SERVICE_CATEGORIES, RATING_OPTIONS, EXPERIENCE_LEVELS, PRICE_RANGES } from '../../constants'
 
 const norm = (v) => String(v ?? '').trim().toLowerCase()
@@ -20,6 +21,7 @@ export default function StylistsPage() {
   const initialFilters = () => ({
     location: searchParams.get('location') || '',
     service: searchParams.get('service') || '',
+    style: searchParams.get('style') || '',
     rating: searchParams.get('rating') || '',
     experience: searchParams.get('experience') || '',
     budget: searchParams.get('budget') || '',
@@ -33,18 +35,22 @@ export default function StylistsPage() {
     async () => {
       const [stylists, services] = await Promise.all([
         fetchStylists(),
-        supabase.from('services').select('stylist_id, category, name').eq('is_active', true).then(unwrap),
+        supabase.from('services').select('stylist_id, category, name, style_id').eq('is_active', true).then(unwrap),
       ])
       const byStylist = {}
+      const stylesBy = {}
       ;(services || []).forEach((sv) => {
         ;(byStylist[sv.stylist_id] ||= []).push(norm(sv.category), norm(sv.name))
+        if (sv.style_id) (stylesBy[sv.stylist_id] ||= []).push(sv.style_id)
       })
-      return stylists.map((st) => ({ ...st, _serviceTerms: byStylist[st.id] || [] }))
+      return stylists.map((st) => ({ ...st, _serviceTerms: byStylist[st.id] || [], _styleIds: stylesBy[st.id] || [] }))
     },
     [],
     { realtime: ['stylists', 'services'], initial: [] },
   )
   const all = data || []
+  const { data: styleList } = useLiveQuery(fetchHairstyles, [], { initial: [] })
+  const styleGroups = useMemo(() => groupByCategory(styleList || []), [styleList])
 
   const stylists = useMemo(() => {
     let list = [...all]
@@ -58,6 +64,11 @@ export default function StylistsPage() {
       list = list.filter((st) =>
         st._serviceTerms.some((t) => terms.has(t) || t.includes(norm(filters.service))) ||
         st.specializations.some((sp) => terms.has(norm(sp))))
+    }
+    if (filters.style) {
+      const chosen = (styleList || []).find((x) => x.slug === filters.style)
+      // while the catalogue is still loading, don't hide everyone
+      if (chosen) list = list.filter((st) => st._styleIds.includes(chosen.id))
     }
     if (filters.rating) list = list.filter((st) => st.rating >= Number(filters.rating))
     if (filters.experience) list = list.filter((st) => st.experience_years >= Number(filters.experience))
@@ -76,7 +87,7 @@ export default function StylistsPage() {
       experience: (a, b) => b.experience_years - a.experience_years,
     }
     return list.sort(sorters[sort] || sorters.recommended)
-  }, [all, filters, sort])
+  }, [all, filters, sort, styleList])
 
   const handleFilterChange = (key, value) => {
     setFilters({ ...filters, [key]: value })
@@ -97,6 +108,7 @@ export default function StylistsPage() {
     setFilters({
       location: '',
       service: '',
+      style: '',
       rating: '',
       experience: '',
       budget: '',
@@ -138,6 +150,22 @@ export default function StylistsPage() {
                 <option value="">All Services</option>
                 {SERVICE_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.name}>{cat.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Style Filter */}
+            <div className="w-full xl:w-56">
+              <select
+                value={filters.style}
+                onChange={(e) => handleFilterChange('style', e.target.value)}
+                className="input w-full"
+              >
+                <option value="">Any hairstyle</option>
+                {styleGroups.map((g) => (
+                  <optgroup key={g.id} label={g.name}>
+                    {g.styles.map((st) => <option key={st.id} value={st.slug}>{st.name}</option>)}
+                  </optgroup>
                 ))}
               </select>
             </div>

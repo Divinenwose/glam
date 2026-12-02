@@ -10,6 +10,7 @@ const HomePage = lazy(() => import('./pages/HomePage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 const FAQPage = lazy(() => import('./pages/FAQPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
+const StylesPage = lazy(() => import('./pages/StylesPage'))
 const StylistsPage = lazy(() => import('./pages/stylists/StylistsPage'))
 const StylistDetailPage = lazy(() => import('./pages/stylists/StylistDetailPage'))
 const BookStylistPage = lazy(() => import('./pages/stylists/BookStylistPage'))
@@ -54,6 +55,7 @@ const AdminBookingsPage = lazy(() => import('./pages/dashboard/admin/AdminBookin
 const AdminPaymentsPage = lazy(() => import('./pages/dashboard/admin/AdminPaymentsPage'))
 const AdminReviewsPage = lazy(() => import('./pages/dashboard/admin/AdminReviewsPage'))
 const AdminSupportPage = lazy(() => import('./pages/dashboard/admin/AdminSupportPage'))
+const AdminStylesPage = lazy(() => import('./pages/dashboard/admin/AdminStylesPage'))
 const AdminCategoriesPage = lazy(() => import('./pages/dashboard/admin/AdminCategoriesPage'))
 const AdminSettingsPage = lazy(() => import('./pages/dashboard/admin/AdminSettingsPage'))
 
@@ -77,6 +79,7 @@ function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/styles" element={<StylesPage />} />
           <Route path="/stylists" element={<StylistsPage />} />
           <Route path="/stylists/:id" element={<StylistDetailPage />} />
           <Route path="/stylists/:id/book" element={<BookStylistPage />} />
@@ -129,6 +132,7 @@ function App() {
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
           <Route path="/admin/reviews" element={<AdminReviewsPage />} />
           <Route path="/admin/support" element={<AdminSupportPage />} />
+          <Route path="/admin/styles" element={<AdminStylesPage />} />
           <Route path="/admin/categories" element={<AdminCategoriesPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
         </Route>
