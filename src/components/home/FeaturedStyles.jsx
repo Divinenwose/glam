@@ -5,10 +5,11 @@ import { Stagger, StaggerItem } from '../motion'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { fetchHairstyles } from '../../lib/hairstyles'
 
-/** Home page: the featured (priority) styles from the catalogue. Hidden until the catalogue has any. */
+/** Home page: styles with photos, featured ones first. Hidden until the catalogue has any. */
 export default function FeaturedStyles({ SectionHeading }) {
   const { data } = useLiveQuery(fetchHairstyles, [], { initial: [] })
-  const featured = (data || []).filter((s) => s.is_featured).slice(0, 12)
+  const all = data || []
+  const featured = [...all.filter((s) => s.is_featured), ...all.filter((s) => !s.is_featured)].slice(0, 12)
   if (featured.length === 0) return null
 
   return (

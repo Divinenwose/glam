@@ -6,10 +6,13 @@ export const slugify = (v) =>
 
 export const categoryName = (id) => SERVICE_CATEGORIES.find((c) => c.id === id)?.name || id
 
-/** Active hairstyles, in catalogue order. Admins pass includeInactive to also see hidden ones. */
+/**
+ * Active hairstyles that have a photo, in catalogue order. A style without a photo is not shown
+ * to the public until one is added. Admins pass includeInactive to see every style.
+ */
 export async function fetchHairstyles({ includeInactive = false } = {}) {
   let q = supabase.from('hairstyles').select('*').order('sort_order', { ascending: true }).order('name')
-  if (!includeInactive) q = q.eq('is_active', true)
+  if (!includeInactive) q = q.eq('is_active', true).not('image_url', 'is', null)
   const { data, error } = await q
   if (error) throw error
   return data || []
