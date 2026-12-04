@@ -26,7 +26,7 @@ export default function StylesPage() {
       <section className="container-custom pt-12 pb-8 text-center">
         <span className="eyebrow">Style catalogue</span>
         <h1 className="text-4xl md:text-5xl font-display font-semibold text-white mt-3 mb-4">
-          Trending Hairstyles in <span className="text-gradient">Lagos</span>
+          Trending <span className="text-gradient">Hairstyles</span>
         </h1>
         <p className="text-neutral-300 max-w-2xl mx-auto">
           Browse the styles people are booking, then find a stylist who does it near you.

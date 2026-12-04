@@ -3,13 +3,22 @@ import { ChevronRight } from 'lucide-react'
 import { StyleCard } from '../ui/StyleCard'
 import { Stagger, StaggerItem } from '../motion'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { fetchHairstyles } from '../../lib/hairstyles'
+import { fetchHairstyles, groupByCategory } from '../../lib/hairstyles'
 
-/** Home page: styles with photos, featured ones first. Hidden until the catalogue has any. */
+/** Takes styles from each category in turn (featured first within a category) so no one category dominates. */
+function mixCategories(styles, limit) {
+  const lists = groupByCategory(styles).map((g) => [...g.styles.filter((s) => s.is_featured), ...g.styles.filter((s) => !s.is_featured)])
+  const out = []
+  for (let i = 0; out.length < limit && lists.some((l) => i < l.length); i += 1) {
+    for (const l of lists) if (i < l.length && out.length < limit) out.push(l[i])
+  }
+  return out
+}
+
+/** Home page: styles with photos, mixed across categories. Hidden until the catalogue has any. */
 export default function FeaturedStyles({ SectionHeading }) {
   const { data } = useLiveQuery(fetchHairstyles, [], { initial: [] })
-  const all = data || []
-  const featured = [...all.filter((s) => s.is_featured), ...all.filter((s) => !s.is_featured)].slice(0, 12)
+  const featured = mixCategories(data || [], 12)
   if (featured.length === 0) return null
 
   return (
