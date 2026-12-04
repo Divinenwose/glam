@@ -1,6 +1,6 @@
 // Categories from the Lagos hairstyle catalogue
 export const SERVICE_CATEGORIES = [
-  { id: 'braids', name: 'Braids', icon: 'Sparkles' },
+  { id: 'braids', name: 'Braids & Twists', icon: 'Sparkles' },
   { id: 'wigs', name: 'Wigs', icon: 'Crown' },
   { id: 'weaves', name: 'Weaves', icon: 'Layers' },
   { id: 'natural-hair', name: 'Natural Hair', icon: 'Leaf' },

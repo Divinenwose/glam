@@ -14,7 +14,7 @@ export function StyleCard({ style, className = '', showCategory = true }) {
           src={style.image_url}
           alt={style.name}
           loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
         />
       ) : (
         <>
