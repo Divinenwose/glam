@@ -26,3 +26,13 @@ export function groupByCategory(styles) {
   if (rest.length) groups.push({ id: 'other', name: 'Other', styles: rest })
   return groups.filter((g) => g.styles.length > 0)
 }
+
+/** Takes styles from each category in turn (featured first within a category) so no one category dominates. */
+export function mixCategories(styles, limit) {
+  const lists = groupByCategory(styles).map((g) => [...g.styles.filter((s) => s.is_featured), ...g.styles.filter((s) => !s.is_featured)])
+  const out = []
+  for (let i = 0; out.length < limit && lists.some((l) => i < l.length); i += 1) {
+    for (const l of lists) if (i < l.length && out.length < limit) out.push(l[i])
+  }
+  return out
+}
