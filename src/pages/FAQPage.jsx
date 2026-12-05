@@ -54,7 +54,7 @@ const faqCategories = [
     title: 'For Stylists',
     faqs: [
       {
-        question: 'How do I become a stylist on GlamBook?',
+        question: 'How do I become a stylist on Hairlium Glam?',
         answer: 'Sign up as a stylist, complete your profile with your business details, photos, opening hours and services with prices. Our team then reviews and approves your profile before it appears in search.',
       },
       {
@@ -62,7 +62,7 @@ const faqCategories = [
         answer: 'Stylists should have training or experience in hairstyling and a portfolio of their work. Our team reviews every profile before approval.',
       },
       {
-        question: 'How much does it cost to use GlamBook?',
+        question: 'How much does it cost to use Hairlium Glam?',
         answer: 'Creating a profile is free. Customers pay a small flat platform fee on top of your price, so you keep the full price of each service.',
       },
       {
@@ -77,7 +77,7 @@ const faqCategories = [
     faqs: [
       {
         question: 'How are stylists verified?',
-        answer: 'Every stylist is reviewed and approved by our team before appearing on GlamBook. Approved stylists are the only ones customers can find and book.',
+        answer: 'Every stylist is reviewed and approved by our team before appearing on Hairlium Glam. Approved stylists are the only ones customers can find and book.',
       },
       {
         question: 'Is my personal information safe?',
@@ -145,7 +145,7 @@ export default function FAQPage() {
               Frequently Asked Questions
             </h1>
             <p className="text-lg text-neutral-400 mb-8">
-              Find answers to common questions about using GlamBook.
+              Find answers to common questions about using Hairlium Glam.
             </p>
 
             {/* Search */}

@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Menu, X, Scissors, ChevronDown, LogOut, Settings,
+  Menu, X, ChevronDown, LogOut, Settings,
   Bell, Heart, Calendar, MessageSquare, LayoutDashboard, ArrowRight,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { supabase } from '../../lib/supabase'
+import Logo from '../ui/Logo'
 
 const navigation = [
   { name: 'Home', href: '/' },
@@ -93,17 +94,8 @@ export default function Navbar() {
       <div className="container-custom">
         <div className={`flex items-center justify-between transition-all duration-500 ${scrolled ? 'h-16' : 'h-20'}`}>
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <motion.div
-              whileHover={{ rotate: 18, scale: 1.06 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 14 }}
-              className="relative p-2.5 rounded-xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700 shadow-[0_8px_24px_-8px_rgba(212,175,55,0.7)]"
-            >
-              <Scissors className="w-5 h-5 text-burgundy-950" />
-            </motion.div>
-            <span className="text-2xl font-display font-semibold tracking-tight text-white">
-              Glam<span className="text-gradient">Book</span>
-            </span>
+          <Link to="/" className="flex items-center" aria-label="Hairlium Glam home">
+            <Logo size="md" />
           </Link>
 
           {/* Desktop Navigation */}

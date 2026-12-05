@@ -78,7 +78,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Admin Dashboard" subtitle="Live overview of GlamBook." />
+      <PageHeader title="Admin Dashboard" subtitle="Live overview of Hairlium Glam." />
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {stats.map((s, i) => <StatsCard key={s.title} {...s} index={i} />)}

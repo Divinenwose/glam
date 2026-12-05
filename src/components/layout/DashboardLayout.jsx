@@ -1,4 +1,5 @@
 import { useState, useEffect, Suspense } from 'react'
+import Logo from '../ui/Logo'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -125,13 +126,8 @@ export default function DashboardLayout() {
           }`}
       >
         <div className="flex items-center justify-between p-4 border-b border-neutral-800">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="p-2 bg-burgundy-600 rounded-xl">
-              <Settings className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-lg font-display font-semibold text-white">
-              GlamBook
-            </span>
+          <Link to="/" className="flex items-center" aria-label="Hairlium Glam home">
+            <Logo size="sm" />
           </Link>
           <button
             onClick={() => setSidebarOpen(false)}
