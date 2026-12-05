@@ -3,17 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { StyleCard } from '../ui/StyleCard'
 import { Stagger, StaggerItem } from '../motion'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { fetchHairstyles, groupByCategory } from '../../lib/hairstyles'
-
-/** Takes styles from each category in turn (featured first within a category) so no one category dominates. */
-function mixCategories(styles, limit) {
-  const lists = groupByCategory(styles).map((g) => [...g.styles.filter((s) => s.is_featured), ...g.styles.filter((s) => !s.is_featured)])
-  const out = []
-  for (let i = 0; out.length < limit && lists.some((l) => i < l.length); i += 1) {
-    for (const l of lists) if (i < l.length && out.length < limit) out.push(l[i])
-  }
-  return out
-}
+import { fetchHairstyles, mixCategories } from '../../lib/hairstyles'
 
 /** Home page: styles with photos, mixed across categories. Hidden until the catalogue has any. */
 export default function FeaturedStyles({ SectionHeading }) {

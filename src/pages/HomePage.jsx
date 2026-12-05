@@ -14,6 +14,7 @@ import { useLiveQuery, unwrap } from '../hooks/useLiveQuery'
 import { useFavorites } from '../hooks/useFavorites'
 import { supabase } from '../lib/supabase'
 import { fetchStylists } from '../lib/stylists'
+import { fetchHairstyles, mixCategories } from '../lib/hairstyles'
 import { SERVICE_CATEGORIES } from '../constants'
 import {
   Reveal, Stagger, StaggerItem, SplitWords, Counter, Marquee,
@@ -85,11 +86,6 @@ const steps = [
   },
 ]
 
-const marqueeItems = [
-  'Box Braids', 'Silk Press', 'Balayage', 'Locs', 'Bridal Styling', 'Fades',
-  'Knotless Braids', 'Color Correction', 'Natural Hair', 'Cornrows', 'Twists', 'Updos',
-]
-
 function SectionHeading({ eyebrow, title, subtitle, align = 'center', className = '' }) {
   return (
     <Reveal className={`${align === 'center' ? 'text-center mx-auto' : ''} max-w-2xl mb-14 ${className}`}>
@@ -145,6 +141,8 @@ export default function HomePage() {
   const { scrollY } = useScroll()
   const heroY = useTransform(scrollY, [0, 600], [0, 120])
   const { isFavorite, toggle } = useFavorites()
+  const { data: styleData } = useLiveQuery(fetchHairstyles, [], { initial: [] })
+  const marqueeItems = useMemo(() => mixCategories(styleData || [], 40).map((s) => s.name), [styleData])
 
   // Everything below is live: it updates as stylists join and reviews come in
   const { data, loading } = useLiveQuery(
@@ -255,8 +253,9 @@ export default function HomePage() {
       </section>
 
       {/* ───────────── Marquee ───────────── */}
+      {marqueeItems.length > 0 && (
       <section className="relative py-7 bg-[#0A0508] border-b border-gold-500/10">
-        <Marquee speed={45}>
+        <Marquee speed={Math.max(45, marqueeItems.length * 4)}>
           {marqueeItems.map((item, i) => (
             <span key={item} className="flex items-center gap-12 whitespace-nowrap">
               <span className="font-display text-2xl md:text-3xl text-neutral-300/80 hover:text-gold-300 transition-colors">{item}</span>
@@ -265,6 +264,7 @@ export default function HomePage() {
           ))}
         </Marquee>
       </section>
+      )}
 
       {/* ───────────── How it works ───────────── */}
       <section className="section-alt">
