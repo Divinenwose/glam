@@ -55,7 +55,7 @@ export default function SettingsPage() {
           <Bell className="w-5 h-5 text-gold-400" />
           <h2 className="font-semibold text-white">In-app notifications</h2>
         </div>
-        <p className="text-xs text-neutral-500 mb-4">These control what appears inside GlamBook. We don't send emails or texts yet.</p>
+        <p className="text-xs text-neutral-500 mb-4">These control what appears inside Hairlium Glam. We don't send emails or texts yet.</p>
         <div className="divide-y divide-neutral-800">
           {PREFS.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-4 py-4">

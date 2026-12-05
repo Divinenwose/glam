@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Scissors, Mail, Phone, MapPin } from 'lucide-react'
+import { Mail, Phone, MapPin } from 'lucide-react'
+import Logo from '../ui/Logo'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { fetchContactSettings } from '../../lib/stylists'
 
@@ -33,13 +34,8 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
           {/* Brand Column */}
           <div className="col-span-2 lg:col-span-2">
-            <Link to="/" className="flex items-center gap-2 mb-4">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-700">
-                <Scissors className="w-5 h-5 text-burgundy-950" />
-              </div>
-              <span className="text-2xl font-display font-semibold text-white">
-                Glam<span className="text-gradient">Book</span>
-              </span>
+            <Link to="/" className="inline-flex mb-4" aria-label="Hairlium Glam home">
+              <Logo size="md" />
             </Link>
             <p className="text-neutral-400 mb-6 max-w-xs">
               Connecting beauty professionals with clients seeking exceptional hairstyling services.
@@ -122,7 +118,7 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-gold-500/15">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <p className="text-sm text-neutral-400">
-              &copy; {new Date().getFullYear()} GlamBook. All rights reserved.
+              &copy; {new Date().getFullYear()} Hairlium Glam. All rights reserved.
             </p>
           </div>
         </div>

@@ -89,7 +89,7 @@ export default function RegisterPage() {
                 Choose Your Role
               </h1>
               <p className="text-neutral-400 mb-8">
-                Select how you want to use GlamBook
+                Select how you want to use Hairlium Glam
               </p>
 
               <div className="space-y-4 mb-8">

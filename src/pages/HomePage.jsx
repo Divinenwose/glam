@@ -35,7 +35,7 @@ const faqs = [
   },
   {
     question: 'How do stylists get verified?',
-    answer: 'Every stylist is reviewed and approved by our team before they appear on GlamBook.',
+    answer: 'Every stylist is reviewed and approved by our team before they appear on Hairlium Glam.',
   },
 ]
 
@@ -271,7 +271,7 @@ export default function HomePage() {
         <div className="container-custom">
           <SectionHeading
             eyebrow="Simple & seamless"
-            title="How GlamBook Works"
+            title="How Hairlium Glam Works"
             subtitle="Book your next hairstyle in four effortless steps."
           />
 
@@ -298,7 +298,7 @@ export default function HomePage() {
             <div className="max-w-xl">
               <span className="eyebrow mb-4">Handpicked talent</span>
               <h2 className="text-3xl md:text-5xl font-display font-semibold text-white mt-3 leading-[1.1]">Featured Stylists</h2>
-              <p className="text-lg text-neutral-300 mt-4">Top-rated professionals on GlamBook</p>
+              <p className="text-lg text-neutral-300 mt-4">Top-rated professionals on Hairlium Glam</p>
             </div>
             <Link to="/stylists" className="btn-outline hidden md:inline-flex group">
               View All Stylists
@@ -310,7 +310,7 @@ export default function HomePage() {
             <EmptyState
               icon={Users}
               title="Our first stylists are joining soon"
-              description="Check back shortly, or join GlamBook as a stylist and be one of the first."
+              description="Check back shortly, or join Hairlium Glam as a stylist and be one of the first."
               action={<Link to="/register" className="btn-primary">Join as a stylist</Link>}
             />
           ) : (
@@ -388,7 +388,7 @@ export default function HomePage() {
                       </div>
                       <div>
                         <p className="font-semibold text-white">{happyClients === 1 ? 'Appointment' : 'Appointments'}</p>
-                        <p className="text-sm text-neutral-400">completed on GlamBook</p>
+                        <p className="text-sm text-neutral-400">completed on Hairlium Glam</p>
                       </div>
                     </div>
                   </div>
@@ -452,7 +452,7 @@ export default function HomePage() {
                 Join Our Community of <span className="text-gradient">Stylists</span>
               </h2>
               <p className="text-lg text-neutral-200/90 mb-8 leading-relaxed">
-                Grow your business, reach new clients, and manage your schedule with ease. Join GlamBook and start taking bookings today.
+                Grow your business, reach new clients, and manage your schedule with ease. Join Hairlium Glam and start taking bookings today.
               </p>
               <ul className="space-y-4 mb-10">
                 {['Create your free profile', 'Showcase your portfolio', 'Accept bookings 24/7', 'Get paid straight to your bank account'].map((benefit, i) => (

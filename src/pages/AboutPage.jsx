@@ -58,7 +58,7 @@ export default function AboutPage() {
               Our Story
             </h1>
             <p className="text-lg text-neutral-400">
-              GlamBook was born from a simple idea: everyone deserves access to skilled hairstylists who understand their unique hair needs. We're building the bridge between talent and clients.
+              Hairlium Glam was born from a simple idea: everyone deserves access to skilled hairstylists who understand their unique hair needs. We're building the bridge between talent and clients.
             </p>
           </motion.div>
         </div>
@@ -147,7 +147,7 @@ export default function AboutPage() {
               Our Core Values
             </h2>
             <p className="text-lg text-neutral-400 max-w-2xl mx-auto">
-              These principles guide everything we do at GlamBook.
+              These principles guide everything we do at Hairlium Glam.
             </p>
           </motion.div>
 
