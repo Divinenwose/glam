@@ -47,7 +47,7 @@ export async function fetchContactSettings() {
   const { data } = await supabase
     .from('platform_settings')
     .select('key, value')
-    .in('key', ['contact_email', 'contact_phone', 'contact_address'])
+    .in('key', ['contact_email', 'contact_phone', 'contact_address', 'contact_whatsapp'])
   const out = {}
   ;(data || []).forEach((r) => {
     if (typeof r.value === 'string' && r.value.trim()) out[r.key] = r.value.trim()

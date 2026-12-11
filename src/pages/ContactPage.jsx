@@ -3,6 +3,8 @@ import { motion } from 'framer-motion'
 import { Mail, Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, Card } from '../components/ui'
+import WhatsAppIcon from '../components/ui/WhatsAppIcon'
+import { DEFAULT_EMAIL, whatsappUrl } from '../lib/contact'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useLiveQuery } from '../hooks/useLiveQuery'
@@ -21,8 +23,10 @@ export default function ContactPage() {
   const { user, profile } = useAuth()
   // Contact details are set by the admin (Settings). Empty ones are not shown.
   const { data: contact } = useLiveQuery(fetchContactSettings, [], { realtime: ['platform_settings'], initial: {} })
+  const waNumber = contact?.contact_whatsapp || ''
   const contactMethods = [
-    contact?.contact_email && { icon: Mail, title: 'Email Us', value: contact.contact_email, href: `mailto:${contact.contact_email}`, description: 'We typically respond within 24 hours' },
+    { icon: Mail, title: 'Email Us', value: contact?.contact_email || DEFAULT_EMAIL, href: `mailto:${contact?.contact_email || DEFAULT_EMAIL}`, description: 'We typically respond within 24 hours' },
+    waNumber && { icon: WhatsAppIcon, title: 'WhatsApp', value: waNumber, href: whatsappUrl(waNumber, 'Hello Hairlium Glam, I would like to make an enquiry.'), description: 'Chat with us directly' },
     contact?.contact_phone && { icon: Phone, title: 'Call Us', value: contact.contact_phone, href: `tel:${contact.contact_phone.replace(/\s/g, '')}`, description: 'Phone support' },
     contact?.contact_address && { icon: MapPin, title: 'Visit Us', value: contact.contact_address, description: 'Our office' },
   ].filter(Boolean)
@@ -40,21 +44,48 @@ export default function ContactPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const typeLabel = inquiryTypes.find((t) => t.value === formData.inquiryType)?.label || 'General Inquiry'
+    const name = formData.name.trim()
+    const email = formData.email.trim()
+    const subject = formData.subject.trim()
+    const message = formData.message.trim()
+
+    // Open WhatsApp first (it must happen straight from the click or the browser blocks it)
+    const text = [
+      'Hello Hairlium Glam,',
+      '',
+      `Name: ${name}`,
+      `Email: ${email}`,
+      `Inquiry type: ${typeLabel}`,
+      `Subject: ${subject}`,
+      '',
+      message,
+    ].join('\n')
+    const link = whatsappUrl(waNumber, text)
+    if (link) {
+      const w = window.open(link, '_blank', 'noopener')
+      if (!w) window.location.href = link
+    }
+
     setLoading(true)
+    // A copy is also kept for the admin (Support page). It never blocks the WhatsApp message.
     const { error } = await supabase.from('support_tickets').insert({
       user_id: user?.id ?? null,
-      name: formData.name.trim(),
-      email: formData.email.trim(),
+      name,
+      email,
       inquiry_type: formData.inquiryType,
-      subject: formData.subject.trim(),
-      message: formData.message.trim(),
+      subject,
+      message,
     })
     setLoading(false)
-    if (error) {
+    if (link) {
+      toast.success('WhatsApp is opening with your message. Tap Send there to finish.')
+    } else if (error) {
       toast.error('Sorry, we could not send your message. Please try again.')
       return
+    } else {
+      toast.success('Message sent! We\'ll get back to you soon.')
     }
-    toast.success('Message sent! We\'ll get back to you soon.')
     setFormData({ name: '', email: '', subject: '', inquiryType: 'general', message: '' })
   }
 
@@ -86,7 +117,7 @@ export default function ContactPage() {
       {contactMethods.length > 0 && (
       <section className="py-12 bg-neutral-900 border-b border-neutral-800">
         <div className="container-custom">
-          <div className={`grid gap-6 ${contactMethods.length === 1 ? 'max-w-md mx-auto' : contactMethods.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3'}`}>
+          <div className={`grid gap-6 ${contactMethods.length === 1 ? 'max-w-md mx-auto' : contactMethods.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : contactMethods.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'}`}>
             {contactMethods.map((method, index) => (
               <motion.div
                 key={method.title}
@@ -195,9 +226,10 @@ export default function ContactPage() {
                 </div>
 
                 <Button type="submit" size="lg" loading={loading} className="w-full sm:w-auto">
-                  <Send className="w-4 h-4 mr-2" />
-                  Send Message
+                  {waNumber ? <WhatsAppIcon className="w-4 h-4 mr-2" /> : <Send className="w-4 h-4 mr-2" />}
+                  {waNumber ? 'Send on WhatsApp' : 'Send Message'}
                 </Button>
+                {waNumber && <p className="text-xs text-neutral-500">This opens WhatsApp with your message ready. Tap Send there to finish.</p>}
               </form>
             </motion.div>
 

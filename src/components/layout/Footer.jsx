@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Mail, Phone, MapPin } from 'lucide-react'
 import Logo from '../ui/Logo'
+import WhatsAppIcon from '../ui/WhatsAppIcon'
+import { DEFAULT_EMAIL, whatsappUrl } from '../../lib/contact'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { fetchContactSettings } from '../../lib/stylists'
 
@@ -23,6 +25,9 @@ const footerLinks = {
 export default function Footer() {
   // Contact details come from the admin's settings; empty ones are hidden
   const { data: contact } = useLiveQuery(fetchContactSettings, [], { realtime: ['platform_settings'], initial: {} })
+  const email = contact?.contact_email || DEFAULT_EMAIL
+  const waLink = whatsappUrl(contact?.contact_whatsapp, 'Hello Hairlium Glam, I would like to make an enquiry.')
+  const iconBtn = 'inline-flex h-11 w-11 items-center justify-center rounded-full border border-gold-500/30 bg-white/5 text-gold-300 transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-400 hover:bg-gold-500/15 hover:text-gold-200'
   return (
     <footer className="relative overflow-hidden border-t border-gold-500/25 text-neutral-300 bg-[#0A0508]">
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -41,12 +46,10 @@ export default function Footer() {
               Connecting beauty professionals with clients seeking exceptional hairstyling services.
             </p>
             <div className="space-y-2">
-              {contact?.contact_email && (
-                <a href={`mailto:${contact.contact_email}`} className="flex items-center gap-2 text-sm text-neutral-400 hover:text-gold-300">
-                  <Mail className="w-4 h-4" />
-                  {contact.contact_email}
-                </a>
-              )}
+              <a href={`mailto:${email}`} className="flex items-center gap-2 text-sm text-neutral-400 hover:text-gold-300">
+                <Mail className="w-4 h-4" />
+                {email}
+              </a>
               {contact?.contact_phone && (
                 <a href={`tel:${contact.contact_phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-neutral-400 hover:text-gold-300">
                   <Phone className="w-4 h-4" />
@@ -59,6 +62,16 @@ export default function Footer() {
                   {contact.contact_address}
                 </div>
               )}
+            </div>
+            <div className="flex items-center gap-3 mt-6">
+              {waLink && (
+                <a href={waLink} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp" title="WhatsApp" className={iconBtn}>
+                  <WhatsAppIcon className="w-5 h-5" />
+                </a>
+              )}
+              <a href={`mailto:${email}`} aria-label="Email us" title="Email" className={iconBtn}>
+                <Mail className="w-5 h-5" />
+              </a>
             </div>
           </div>
 
