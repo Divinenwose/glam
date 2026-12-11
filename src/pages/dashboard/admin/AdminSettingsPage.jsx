@@ -19,6 +19,7 @@ export default function AdminSettingsPage() {
       platform_fee: String(m.platform_fee ?? 1500),
       contact_email: m.contact_email ?? '',
       contact_phone: m.contact_phone ?? '',
+      contact_whatsapp: m.contact_whatsapp ?? '',
       contact_address: m.contact_address ?? '',
     })
   }, [data, form])
@@ -37,6 +38,7 @@ export default function AdminSettingsPage() {
       { key: 'platform_fee', value: fee },
       { key: 'contact_email', value: form.contact_email.trim() },
       { key: 'contact_phone', value: form.contact_phone.trim() },
+      { key: 'contact_whatsapp', value: form.contact_whatsapp.trim() },
       { key: 'contact_address', value: form.contact_address.trim() },
     ].map((r) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: 'key' })
     setSaving(false)
@@ -59,6 +61,7 @@ export default function AdminSettingsPage() {
         <p className="text-sm text-neutral-400">Leave a field empty to hide it from the Contact page.</p>
         <Input label="Email" type="email" value={form.contact_email} onChange={set('contact_email')} />
         <Input label="Phone" value={form.contact_phone} onChange={set('contact_phone')} />
+        <Input label="WhatsApp number (messages from the Contact page go here)" value={form.contact_whatsapp} onChange={set('contact_whatsapp')} placeholder="e.g. 0803 123 4567" />
         <Input label="Address" value={form.contact_address} onChange={set('contact_address')} />
       </Card>
 
