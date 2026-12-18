@@ -39,7 +39,7 @@ const sections = [
     title: 'Who sees your information',
     list: [
       'Stylists and customers who are part of the same booking. A stylist sees the customer\'s name, the booking details and the address for a home visit. A customer sees the stylist\'s public profile and business address.',
-      'Our team members, who can see account, booking and payment information to run the platform and help you.',
+      'Our team members, who can see account, booking and payment information to run the platform and help you. Our admins can also read messages between customers and stylists, only to handle complaints, fraud, safety and legal requests.',
       'Service providers that run the site for us: Supabase (database and sign-in), Vercel (website hosting) and Paystack (payments). They only handle your data to provide their service.',
       'Public: a stylist\'s profile, services, photos and reviews are visible to anyone. Do not put private information in public places such as your bio or reviews.',
       'Authorities, where the law requires us to share information.',
