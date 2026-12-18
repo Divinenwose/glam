@@ -41,6 +41,7 @@ const sidebarLinks = {
     { name: 'Bookings', href: '/admin/bookings', icon: Calendar },
     { name: 'Payments', href: '/admin/payments', icon: Settings },
     { name: 'Reviews', href: '/admin/reviews', icon: User },
+    { name: 'Conversations', href: '/admin/conversations', icon: MessageSquare },
     { name: 'Support', href: '/admin/support', icon: HelpCircle },
     { name: 'Styles & Photos', href: '/admin/styles', icon: Settings },
     { name: 'Service Categories', href: '/admin/categories', icon: Settings },

@@ -58,6 +58,7 @@ const AdminPaymentsPage = lazy(() => import('./pages/dashboard/admin/AdminPaymen
 const AdminReviewsPage = lazy(() => import('./pages/dashboard/admin/AdminReviewsPage'))
 const AdminSupportPage = lazy(() => import('./pages/dashboard/admin/AdminSupportPage'))
 const AdminStylesPage = lazy(() => import('./pages/dashboard/admin/AdminStylesPage'))
+const AdminConversationsPage = lazy(() => import('./pages/dashboard/admin/AdminConversationsPage'))
 const AdminCategoriesPage = lazy(() => import('./pages/dashboard/admin/AdminCategoriesPage'))
 const AdminSettingsPage = lazy(() => import('./pages/dashboard/admin/AdminSettingsPage'))
 
@@ -137,6 +138,7 @@ function App() {
           <Route path="/admin/reviews" element={<AdminReviewsPage />} />
           <Route path="/admin/support" element={<AdminSupportPage />} />
           <Route path="/admin/styles" element={<AdminStylesPage />} />
+          <Route path="/admin/conversations" element={<AdminConversationsPage />} />
           <Route path="/admin/categories" element={<AdminCategoriesPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
         </Route>

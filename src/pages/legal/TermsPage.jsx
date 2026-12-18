@@ -59,7 +59,7 @@ const sections = [
   {
     title: 'Reviews and messages',
     body: [
-      'Only customers with a completed booking can leave a review. Reviews and messages must be honest and respectful. Do not post anything unlawful, hateful, threatening or misleading, and do not share other people\'s private information. We may remove content that breaks these rules.',
+      'Only customers with a completed booking can leave a review. Messages between you and a stylist are private to the two of you, but our team may read them when needed to handle a complaint, prevent fraud, keep people safe or meet a legal duty. Reviews and messages must be honest and respectful. Do not post anything unlawful, hateful, threatening or misleading, and do not share other people\'s private information. We may remove content that breaks these rules.',
     ],
   },
   {
