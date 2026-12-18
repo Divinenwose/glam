@@ -174,7 +174,7 @@ export default function RegisterPage() {
                       type="tel"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="+1 (555) 123-4567"
+                      placeholder="0803 123 4567"
                       className="input pl-10"
                     />
                   </div>

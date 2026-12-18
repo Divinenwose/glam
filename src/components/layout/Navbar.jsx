@@ -99,7 +99,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden xl:flex items-center gap-1">
             {navigation.map((item) => (
               <Link
                 key={item.name}
@@ -152,7 +152,7 @@ export default function Navbar() {
                       )}
                     </div>
                     <ChevronDown
-                      className={`hidden lg:block w-4 h-4 text-neutral-400 transition-transform duration-300 ${profileOpen ? 'rotate-180' : ''}`}
+                      className={`hidden xl:block w-4 h-4 text-neutral-400 transition-transform duration-300 ${profileOpen ? 'rotate-180' : ''}`}
                     />
                   </motion.button>
 
@@ -199,7 +199,7 @@ export default function Navbar() {
                 </div>
               </>
             ) : (
-              <div className="hidden lg:flex items-center gap-2">
+              <div className="hidden xl:flex items-center gap-2">
                 <Link to="/login" className="btn-ghost">
                   Sign in
                 </Link>
@@ -212,7 +212,7 @@ export default function Navbar() {
             {/* Mobile menu button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2.5 rounded-xl text-neutral-200 border border-gold-500/25 hover:bg-white/5 transition-colors"
+              className="xl:hidden p-2.5 rounded-xl text-neutral-200 border border-gold-500/25 hover:bg-white/5 transition-colors"
               aria-label="Toggle menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -229,7 +229,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:hidden overflow-hidden bg-[rgba(14,8,11,0.96)] backdrop-blur-xl border-t border-gold-500/20"
+            className="xl:hidden overflow-hidden bg-[rgba(14,8,11,0.96)] backdrop-blur-xl border-t border-gold-500/20"
           >
             <div className="container-custom py-5">
               <div className="space-y-1">

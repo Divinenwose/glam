@@ -10,6 +10,8 @@ const HomePage = lazy(() => import('./pages/HomePage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 const FAQPage = lazy(() => import('./pages/FAQPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
+const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
+const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage'))
 const StylesPage = lazy(() => import('./pages/StylesPage'))
 const StylistsPage = lazy(() => import('./pages/stylists/StylistsPage'))
 const StylistDetailPage = lazy(() => import('./pages/stylists/StylistDetailPage'))
@@ -79,6 +81,8 @@ function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/styles" element={<StylesPage />} />
           <Route path="/stylists" element={<StylistsPage />} />
           <Route path="/stylists/:id" element={<StylistDetailPage />} />

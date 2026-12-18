@@ -6,7 +6,7 @@ import { DEFAULT_EMAIL, whatsappUrl } from '../../lib/contact'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { fetchContactSettings } from '../../lib/stylists'
 
-// Only pages that exist. (Privacy / Terms pages need the client's legal text before they can be added.)
+// Only pages that exist.
 const footerLinks = {
   company: [
     { name: 'About Us', href: '/about' },
@@ -14,7 +14,8 @@ const footerLinks = {
   ],
   support: [
     { name: 'FAQ', href: '/faq' },
-    { name: 'Contact Us', href: '/contact' },
+    { name: 'Terms of Service', href: '/terms' },
+    { name: 'Privacy Policy', href: '/privacy' },
   ],
   community: [
     { name: 'Find Stylists', href: '/stylists' },
