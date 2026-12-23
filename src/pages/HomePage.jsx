@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import SearchBar from '../components/ui/SearchBar'
 import FeaturedStyles from '../components/home/FeaturedStyles'
+import WelcomeGuide from '../components/home/WelcomeGuide'
 import { StylistCard } from '../components/ui/StylistCard'
 import { ReviewCard } from '../components/ui/ReviewCard'
 import { EmptyState } from '../components/ui'
@@ -175,6 +176,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen overflow-x-clip">
+      <WelcomeGuide />
       {/* ───────────── Hero ───────────── */}
       <section className="relative overflow-hidden gradient-luxury noise">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Eye, EyeOff, Mail, Lock, User, Phone, Scissors, ArrowRight, Check } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -14,11 +14,14 @@ const roles = [
 export default function RegisterPage() {
   const navigate = useNavigate()
   const { signUp } = useAuth()
-  const [step, setStep] = useState(1)
+  // /register?role=stylist (from the welcome guide) pre-selects the role and skips the role step
+  const [params] = useSearchParams()
+  const presetRole = ['customer', 'stylist'].includes(params.get('role')) ? params.get('role') : null
+  const [step, setStep] = useState(presetRole ? 2 : 1)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
-    role: 'customer',
+    role: presetRole || 'customer',
     fullName: '',
     email: '',
     phone: '',
