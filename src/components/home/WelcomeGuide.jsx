@@ -52,7 +52,7 @@ function DeckCard({ step, index, pos, total, leaving, reduce }) {
   const target = pos > 2 ? { y: 40, scale: 0.86, rotate: 0, opacity: 0 } : place
   return (
     <motion.div
-      className="absolute inset-0"
+      className="col-start-1 row-start-1"
       style={{ zIndex: total - pos }}
       initial={false}
       animate={target}
@@ -103,12 +103,12 @@ function Deck({ steps, reduce }) {
 
   return (
     <div onMouseEnter={() => setAuto(false)}>
-      <div className="relative mx-auto h-[210px] w-full max-w-[340px] sm:h-[200px]" aria-live="polite">
+      <div className="mx-auto grid w-full max-w-[340px] pb-8" aria-live="polite">
         {steps.map((s, i) => (
           <DeckCard key={s.title} step={s} index={i} pos={(i - top + n) % n} total={n} leaving={leaving === i} reduce={reduce} />
         ))}
       </div>
-      <div className="mt-12 flex items-center justify-center gap-4">
+      <div className="mt-5 flex items-center justify-center gap-4">
         <button type="button" onClick={() => manual(-1)} aria-label="Previous step" className="rounded-full border border-gold-500/30 p-2 text-gold-300 hover:bg-white/5">
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -174,7 +174,7 @@ export default function WelcomeGuide() {
         >
           <motion.div
             role="dialog" aria-modal="true" aria-label="How to get started with Hairlium Glam"
-            className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl border border-gold-500/30 bg-gradient-to-b from-[#2A0716] to-[#12070C] p-6 sm:p-8 shadow-2xl"
+            className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl border border-gold-500/30 bg-gradient-to-b from-[#2A0716] to-[#12070C] p-5 sm:p-8 shadow-2xl"
             initial={{ opacity: 0, y: 30, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 260, damping: 26 }}
           >
@@ -182,7 +182,7 @@ export default function WelcomeGuide() {
               <X className="h-5 w-5" />
             </button>
 
-            <div className="mb-6 flex justify-center"><Logo size="sm" /></div>
+            <div className="mb-4 flex justify-center sm:mb-6"><Logo size="sm" /></div>
 
             <AnimatePresence mode="wait" initial={false}>
               {!guide ? (
